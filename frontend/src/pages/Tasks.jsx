@@ -3,37 +3,89 @@ import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 
 export default function Tasks() {
+  const [clients, setClients] = useState([]);
+  const [selectedClient, setSelectedClient] = useState("");
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState("");
   const [tasks, setTasks] = useState([]);
   const [title, setTitle] = useState("");
-  const [loading, setLoading] = useState(true);
+
+  const [clientsLoading, setClientsLoading] = useState(true);
+  const [clientsError, setClientsError] = useState("");
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsError, setProjectsError] = useState("");
   const [tasksLoading, setTasksLoading] = useState(false);
+  const [tasksError, setTasksError] = useState("");
+
   const [creating, setCreating] = useState(false);
   const [updatingTaskId, setUpdatingTaskId] = useState(null);
   const [deletingTaskId, setDeletingTaskId] = useState(null);
-  const [error, setError] = useState("");
-  const [tasksError, setTasksError] = useState("");
+
   const [formError, setFormError] = useState("");
   const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
 
   useEffect(() => {
+    async function fetchClients() {
+      try {
+        setClientsLoading(true);
+        setClientsError("");
+        const response = await apiClient.get("/clients");
+        setClients(response.data);
+      } catch {
+        setClientsError("Unable to load clients. Please try again.");
+      } finally {
+        setClientsLoading(false);
+      }
+    }
+
+    fetchClients();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    if (!selectedClient) {
+      setProjects([]);
+      setSelectedProject("");
+      setProjectsError("");
+      setProjectsLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
     async function fetchProjects() {
       try {
-        setLoading(true);
-        setError("");
-        const response = await apiClient.get("/projects");
-        setProjects(response.data);
+        setProjectsLoading(true);
+        setProjectsError("");
+        setProjects([]);
+        setSelectedProject("");
+
+        const response = await apiClient.get("/projects", {
+          params: { client_id: selectedClient },
+        });
+
+        if (active) {
+          setProjects(response.data);
+        }
       } catch {
-        setError("Unable to load projects. Please try again.");
+        if (active) {
+          setProjectsError("Unable to load projects. Please try again.");
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setProjectsLoading(false);
+        }
       }
     }
 
     fetchProjects();
-  }, []);
+
+    return () => {
+      active = false;
+    };
+  }, [selectedClient]);
 
   useEffect(() => {
     let active = true;
@@ -52,6 +104,7 @@ export default function Tasks() {
         setTasksLoading(true);
         setTasksError("");
         setTasks([]);
+
         const response = await apiClient.get("/tasks", {
           params: { project_id: selectedProject },
         });
@@ -102,6 +155,7 @@ export default function Tasks() {
 
     try {
       setCreating(true);
+
       const response = await apiClient.post("/tasks", {
         project_id: Number(selectedProject),
         title: cleanTitle,
@@ -131,6 +185,7 @@ export default function Tasks() {
 
     try {
       setUpdatingTaskId(task.id);
+
       const response = await apiClient.patch(`/tasks/${task.id}`, {
         status: newStatus,
       });
@@ -155,7 +210,7 @@ export default function Tasks() {
 
   async function handleDeleteTask(task) {
     const confirmed = window.confirm(
-      `Are you sure you want to delete "${task.title}"? All time entries associated with this task will also be permanently deleted. This action cannot be undone.`
+      `Are you sure you want to delete "${task.title}"? All time entries associated with this task, including time entries already on invoices, will also be permanently deleted. Invoice records and invoice totals will remain unchanged. This action cannot be undone.`
     );
 
     if (!confirmed) {
@@ -192,45 +247,98 @@ export default function Tasks() {
       </header>
 
       <section className="panel">
-        <h2>Select Project</h2>
+        <h2>Select Client and Project</h2>
 
-        {loading && <p className="muted">Loading projects...</p>}
+        {clientsLoading && (
+          <p className="muted">Loading clients...</p>
+        )}
 
-        {error && (
+        {clientsError && (
           <p className="login-error" role="alert">
-            {error}
+            {clientsError}
           </p>
         )}
 
-        {!loading && !error && projects.length === 0 && (
+        {!clientsLoading && !clientsError && clients.length === 0 && (
           <p className="muted">
-            No projects found. Please <Link to="/projects">create a project first</Link>.
+            No clients found. Please{" "}
+            <Link to="/clients">create a client first</Link>.
           </p>
         )}
 
-        {!loading && projects.length > 0 && (
-          <div className="form-field">
-            <label htmlFor="task-project-select">Project</label>
-            <select
-              id="task-project-select"
-              className="login-input"
-              value={selectedProject}
-              onChange={(event) => {
-                setSelectedProject(event.target.value);
-                setTitle("");
-                setSuccess("");
-                setFormError("");
-                setActionError("");
-              }}
-            >
-              <option value="">Select a project</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name} ({project.status})
-                </option>
-              ))}
-            </select>
-          </div>
+        {!clientsLoading && clients.length > 0 && (
+          <>
+            <div className="form-field">
+              <label htmlFor="task-client-select">Client</label>
+              <select
+                id="task-client-select"
+                className="login-input"
+                value={selectedClient}
+                disabled={creating}
+                onChange={(event) => {
+                  setSelectedClient(event.target.value);
+                  setSelectedProject("");
+                  setTitle("");
+                  setFormError("");
+                  setActionError("");
+                  setSuccess("");
+                }}
+              >
+                <option value="">Select a client</option>
+                {clients.map((client) => (
+                  <option key={client.id} value={client.id}>
+                    {client.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedClient && (
+              <div className="form-field">
+                <label htmlFor="task-project-select">Project</label>
+
+                {projectsLoading && (
+                  <p className="muted">Loading projects...</p>
+                )}
+
+                {projectsError && (
+                  <p className="login-error" role="alert">
+                    {projectsError}
+                  </p>
+                )}
+
+                {!projectsLoading && !projectsError && projects.length === 0 && (
+                  <p className="muted">
+                    No projects found for this client. Please{" "}
+                    <Link to="/projects">create a project first</Link>.
+                  </p>
+                )}
+
+                {!projectsLoading && projects.length > 0 && (
+                  <select
+                    id="task-project-select"
+                    className="login-input"
+                    value={selectedProject}
+                    disabled={creating}
+                    onChange={(event) => {
+                      setSelectedProject(event.target.value);
+                      setTitle("");
+                      setSuccess("");
+                      setFormError("");
+                      setActionError("");
+                    }}
+                  >
+                    <option value="">Select a project</option>
+                    {projects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name} ({project.status})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
+          </>
         )}
       </section>
 
@@ -277,7 +385,9 @@ export default function Tasks() {
           <section className="panel" style={{ marginTop: "20px" }}>
             <h2>Project Tasks</h2>
 
-            {tasksLoading && <p className="muted">Loading tasks...</p>}
+            {tasksLoading && (
+              <p className="muted">Loading tasks...</p>
+            )}
 
             {tasksError && (
               <p className="login-error" role="alert">
@@ -318,7 +428,12 @@ export default function Tasks() {
                         borderBottom: "1px solid #e4eaf0",
                       }}
                     >
-                      <h3 style={{ margin: "0 0 8px", overflowWrap: "anywhere" }}>
+                      <h3
+                        style={{
+                          margin: "0 0 8px",
+                          overflowWrap: "anywhere",
+                        }}
+                      >
                         {task.title}
                       </h3>
 
