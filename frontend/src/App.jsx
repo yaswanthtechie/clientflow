@@ -6,12 +6,14 @@ import GuestRoute from "./components/GuestRoute";
 import Clients from "./pages/Clients";
 import Projects from "./pages/Projects";
 import Tasks from "./pages/Tasks";
+import TimeEntries from "./pages/TimeEntries";
 
 const pages = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/clients", label: "Clients" },
   { to: "/projects", label: "Projects" },
   { to: "/tasks", label: "Tasks" },
+  { to: "/time-entries", label: "Time Entries" },
   { to: "/invoices", label: "Invoices" },
 ];
 
@@ -276,6 +278,7 @@ export default function App() {
               <Route path="/clients" element={<Clients />} />
               <Route path="/projects" element={<Projects />} />
               <Route path="/tasks" element={<Tasks />} />
+              <Route path="/time-entries" element={<TimeEntries />} />
               <Route path="/invoices" element={<Placeholder title="Invoices" />} />
               <Route path="*" element={<NotFound />} />
             </Route>
