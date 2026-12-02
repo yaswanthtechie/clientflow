@@ -5,11 +5,13 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import GuestRoute from "./components/GuestRoute";
 import Clients from "./pages/Clients";
 import Projects from "./pages/Projects";
+import Tasks from "./pages/Tasks";
 
 const pages = [
   { to: "/", label: "Dashboard", end: true },
   { to: "/clients", label: "Clients" },
   { to: "/projects", label: "Projects" },
+  { to: "/tasks", label: "Tasks" },
   { to: "/invoices", label: "Invoices" },
 ];
 
@@ -273,6 +275,7 @@ export default function App() {
               <Route path="/" element={<Dashboard />} />
               <Route path="/clients" element={<Clients />} />
               <Route path="/projects" element={<Projects />} />
+              <Route path="/tasks" element={<Tasks />} />
               <Route path="/invoices" element={<Placeholder title="Invoices" />} />
               <Route path="*" element={<NotFound />} />
             </Route>
