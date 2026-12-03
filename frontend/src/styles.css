@@ -457,3 +457,32 @@ a {
     flex-direction: column;
   }
 }
+
+
+.success-message {
+  margin: 0 0 16px;
+  color: #27835d;
+}
+
+.table-container {
+  overflow-x: auto;
+}
+
+.table-container table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.table-container th,
+.table-container td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e4eaf0;
+  text-align: left;
+}
+
+.table-container th {
+  color: #526477;
+  font-size: 13px;
+  font-weight: 600;
+}
