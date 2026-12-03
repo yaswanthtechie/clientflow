@@ -1,5 +1,12 @@
+
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useNavigate, useLocation } from "react-router-dom";
+import {
+  NavLink,
+  Route,
+  Routes,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 import apiClient from "./api/client";
 import ProtectedRoute from "./components/ProtectedRoute";
 import GuestRoute from "./components/GuestRoute";
@@ -7,6 +14,7 @@ import Clients from "./pages/Clients";
 import Projects from "./pages/Projects";
 import Tasks from "./pages/Tasks";
 import TimeEntries from "./pages/TimeEntries";
+import Invoices from "./pages/Invoices";
 
 const pages = [
   { to: "/", label: "Dashboard", end: true },
@@ -77,25 +85,14 @@ function Dashboard() {
           <p className="eyebrow">SYSTEM STATUS</p>
           <h2>Backend connection</h2>
           <p className="health-status" role="status" aria-live="polite">
-            <span className={`status-dot ${health.state}`} aria-hidden="true" />
+            <span
+              className={`status-dot ${health.state}`}
+              aria-hidden="true"
+            />
             {health.message}
           </p>
           <code className="endpoint-label">GET /health</code>
         </article>
-      </section>
-    </>
-  );
-}
-
-function Placeholder({ title }) {
-  return (
-    <>
-      <h1>{title}</h1>
-      <section className="panel">
-        <h2>Coming soon</h2>
-        <p className="muted">
-          {title} functionality will be added in a future update.
-        </p>
       </section>
     </>
   );
@@ -135,10 +132,12 @@ function Login() {
       }
 
       localStorage.setItem("access_token", accessToken);
+
       const from = location.state?.from;
       const destination = from
         ? `${from.pathname}${from.search || ""}${from.hash || ""}`
         : "/";
+
       navigate(destination, { replace: true });
     } catch (err) {
       if (err.response?.status === 401) {
@@ -213,7 +212,7 @@ function Login() {
 function NotFound() {
   return (
     <section className="panel">
-      <h1>404 — Page not found</h1>
+      <h1>404 - Page not found</h1>
       <NavLink to="/">Return to dashboard</NavLink>
     </section>
   );
@@ -254,7 +253,11 @@ export default function App() {
 
         <div className="sidebar-bottom">
           {isAuthenticated ? (
-            <button className="logout-button" type="button" onClick={handleLogout}>
+            <button
+              className="logout-button"
+              type="button"
+              onClick={handleLogout}
+            >
               Logout
             </button>
           ) : (
@@ -264,7 +267,6 @@ export default function App() {
       </aside>
 
       <main className="main-content">
-        {/* TODO: Replace hardcoded workspace text with dynamic workspace data. */}
         <header className="topbar">ClientFlow / Workspace</header>
 
         <div className="content-container">
@@ -279,7 +281,7 @@ export default function App() {
               <Route path="/projects" element={<Projects />} />
               <Route path="/tasks" element={<Tasks />} />
               <Route path="/time-entries" element={<TimeEntries />} />
-              <Route path="/invoices" element={<Placeholder title="Invoices" />} />
+              <Route path="/invoices" element={<Invoices />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
