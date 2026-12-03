@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 import { formatCurrency } from "../utils/currency";
@@ -15,15 +15,15 @@ export default function Invoices() {
   const [unbilledEntries, setUnbilledEntries] = useState([]);
   const [invoices, setInvoices] = useState([]);
   const [selectedEntries, setSelectedEntries] = useState([]);
-  const [details, setDetails] = useState({});
   const [loading, setLoading] = useState(true);
   const [entriesLoading, setEntriesLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
-  const [detailsLoadingId, setDetailsLoadingId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+
+  const latestEntriesRequest = useRef(0);
 
   async function loadInvoices() {
     const [invoiceResult, clientResult] = await Promise.all([
@@ -36,8 +36,12 @@ export default function Invoices() {
   }
 
   async function loadUnbilledEntries(clientId) {
+    const requestId = latestEntriesRequest.current + 1;
+    latestEntriesRequest.current = requestId;
+
     if (!clientId) {
       setUnbilledEntries([]);
+      setEntriesLoading(false);
       return;
     }
 
@@ -55,6 +59,8 @@ export default function Invoices() {
           apiClient.get("/time-entries"),
         ]);
 
+      if (requestId !== latestEntriesRequest.current) return;
+
       const projectIds = new Set(
         projectsResult.data.map((project) => project.id)
       );
@@ -65,12 +71,21 @@ export default function Invoices() {
           .map((task) => task.id)
       );
 
-      const availableEntries = entriesResult.data.filter(
-        (entry) => !entry.billed && taskIds.has(entry.task_id)
+      const taskTitles = new Map(
+        tasksResult.data.map((task) => [task.id, task.title])
       );
+
+      const availableEntries = entriesResult.data
+        .filter((entry) => !entry.billed && taskIds.has(entry.task_id))
+        .map((entry) => ({
+          ...entry,
+          task_title: taskTitles.get(entry.task_id),
+        }));
 
       setUnbilledEntries(availableEntries);
     } catch (err) {
+      if (requestId !== latestEntriesRequest.current) return;
+
       setError(
         getErrorMessage(
           err,
@@ -79,7 +94,9 @@ export default function Invoices() {
       );
       setUnbilledEntries([]);
     } finally {
-      setEntriesLoading(false);
+      if (requestId === latestEntriesRequest.current) {
+        setEntriesLoading(false);
+      }
     }
   }
 
@@ -218,26 +235,6 @@ export default function Invoices() {
     }
   }
 
-  async function handleViewDetails(invoiceId) {
-    setError("");
-    setDetailsLoadingId(invoiceId);
-
-    try {
-      const response = await apiClient.get(`/invoices/${invoiceId}`);
-
-      setDetails((current) => ({
-        ...current,
-        [invoiceId]: response.data,
-      }));
-    } catch (err) {
-      setError(
-        getErrorMessage(err, "Unable to load invoice details.")
-      );
-    } finally {
-      setDetailsLoadingId(null);
-    }
-  }
-
   async function handleDelete(invoiceId) {
     if (!window.confirm("Are you sure you want to delete this invoice?")) {
       return;
@@ -253,12 +250,6 @@ export default function Invoices() {
       setInvoices((current) =>
         current.filter((invoice) => invoice.id !== invoiceId)
       );
-
-      setDetails((current) => {
-        const next = { ...current };
-        delete next[invoiceId];
-        return next;
-      });
 
       setSuccess("Invoice deleted successfully.");
 
@@ -368,7 +359,7 @@ export default function Invoices() {
                       <thead>
                         <tr>
                           <th>Select</th>
-                          <th>Task ID</th>
+                          <th>Task</th>
                           <th>Minutes</th>
                           <th>Hours</th>
                           <th>Date worked</th>
@@ -387,7 +378,9 @@ export default function Invoices() {
                                 aria-label={`Select time entry ${entry.id}`}
                               />
                             </td>
-                            <td>{entry.task_id}</td>
+                            <td>
+                              {entry.task_title || `Task #${entry.task_id}`}
+                            </td>
                             <td>{entry.minutes}</td>
                             <td>{(entry.minutes / 60).toFixed(2)}</td>
                             <td>{entry.worked_on}</td>
@@ -488,17 +481,6 @@ export default function Invoices() {
                       </td>
 
                       <td>
-                        <button
-                          className="login-button"
-                          type="button"
-                          onClick={() => handleViewDetails(invoice.id)}
-                          disabled={detailsLoadingId === invoice.id}
-                        >
-                          {detailsLoadingId === invoice.id
-                            ? "Loading..."
-                            : "Details"}
-                        </button>{" "}
-
                         {invoice.status === "paid" ? (
                           <span className="muted">
                             Cannot delete paid
@@ -523,19 +505,6 @@ export default function Invoices() {
             </table>
           </div>
         )}
-
-        {Object.entries(details).map(([invoiceId, detail]) => (
-          <div className="empty-state" key={invoiceId}>
-            <h3>Invoice #{invoiceId} details</h3>
-            <p>Client ID: {detail.client_id}</p>
-            <p>Total: {formatCurrency(detail.total_cents)}</p>
-            <p>Status: {detail.status}</p>
-            <p>
-              Created:{" "}
-              {new Date(detail.created_at).toLocaleString("en-IN")}
-            </p>
-          </div>
-        ))}
       </section>
     </>
   );
