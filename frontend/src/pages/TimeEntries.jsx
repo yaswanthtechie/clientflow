@@ -2,6 +2,13 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 
+const MAX_MINUTES = 2_147_483_647;
+
+function getErrorMessage(err, fallback) {
+  const detail = err.response?.data?.detail;
+  return typeof detail === "string" ? detail : fallback;
+}
+
 function getToday() {
   const today = new Date();
   const year = today.getFullYear();
@@ -26,28 +33,35 @@ export default function TimeEntries() {
     setLoading(true);
     setError("");
 
-    try {
-      const [tasksResponse, entriesResponse] = await Promise.all([
-        apiClient.get("/tasks"),
-        apiClient.get("/time-entries"),
-      ]);
+    const [tasksResult, entriesResult] = await Promise.allSettled([
+      apiClient.get("/tasks"),
+      apiClient.get("/time-entries"),
+    ]);
 
-      setTasks(tasksResponse.data);
-      setEntries(entriesResponse.data);
+    if (tasksResult.status === "fulfilled") {
+      const loadedTasks = tasksResult.value.data;
+      setTasks(loadedTasks);
 
-      if (tasksResponse.data.length > 0) {
-        setSelectedTask((current) =>
-          current || String(tasksResponse.data[0].id)
-        );
+      if (loadedTasks.length > 0) {
+        setSelectedTask((current) => current || String(loadedTasks[0].id));
       }
-    } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          "Unable to load time entries. Please try again."
-      );
-    } finally {
-      setLoading(false);
     }
+
+    if (entriesResult.status === "fulfilled") {
+      setEntries(entriesResult.value.data);
+    }
+
+    if (tasksResult.status === "rejected") {
+      setError(
+        getErrorMessage(tasksResult.reason, "Unable to load tasks. Please try again.")
+      );
+    } else if (entriesResult.status === "rejected") {
+      setError(
+        getErrorMessage(entriesResult.reason, "Unable to load time entries. Please try again.")
+      );
+    }
+
+    setLoading(false);
   }
 
   useEffect(() => {
@@ -71,6 +85,13 @@ export default function TimeEntries() {
       return;
     }
 
+    if (numericMinutes > MAX_MINUTES) {
+      setError(
+        `Minutes must not exceed ${MAX_MINUTES.toLocaleString("en-IN")}.`
+      );
+      return;
+    }
+
     if (!workedOn) {
       setError("Please select the date you worked.");
       return;
@@ -90,8 +111,7 @@ export default function TimeEntries() {
       await loadData();
     } catch (err) {
       setError(
-        err.response?.data?.detail ||
-          "Unable to save the time entry. Please try again."
+        getErrorMessage(err, "Unable to save the time entry. Please try again.")
       );
     } finally {
       setSubmitting(false);
@@ -115,8 +135,7 @@ export default function TimeEntries() {
       setSuccess("Time entry deleted successfully.");
     } catch (err) {
       setError(
-        err.response?.data?.detail ||
-          "Unable to delete the time entry. Please try again."
+        getErrorMessage(err, "Unable to delete the time entry. Please try again.")
       );
     } finally {
       setDeletingId(null);
@@ -169,6 +188,7 @@ export default function TimeEntries() {
                 className="login-input"
                 type="number"
                 min="1"
+                max={MAX_MINUTES}
                 step="1"
                 value={minutes}
                 onChange={(event) => setMinutes(event.target.value)}
@@ -267,4 +287,3 @@ export default function TimeEntries() {
     </>
   );
 }
-

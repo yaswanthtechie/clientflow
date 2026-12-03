@@ -170,6 +170,7 @@ def test_task_rejects_invalid_status_and_null_updates(client):
     )
     assert null_title.status_code == 422
 
+
 def test_list_all_tasks_without_project_filter(client):
     headers = register_and_login(client, "task-all-list-owner@example.com")
 
@@ -189,3 +190,18 @@ def test_list_all_tasks_without_project_filter(client):
     task_ids = {task["id"] for task in response.json()}
     assert first_task.json()["id"] in task_ids
     assert second_task.json()["id"] in task_ids
+
+
+def test_list_all_tasks_does_not_include_other_users_tasks(client):
+    owner_headers = register_and_login(client, "task-list-owner@example.com")
+    other_headers = register_and_login(client, "task-list-other@example.com")
+
+    client_id = create_client(client, owner_headers)
+    project_id = create_project(client, owner_headers, client_id, "Owner Project")
+    created = create_task(client, owner_headers, project_id, "Owner task")
+    assert created.status_code == 201, created.text
+
+    response = client.get("/tasks", headers=other_headers)
+
+    assert response.status_code == 200, response.text
+    assert response.json() == []

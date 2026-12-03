@@ -72,6 +72,8 @@ def list_tasks(
         query = query.filter(Task.project_id == project_id)
 
     return query.order_by(Task.id).all()
+
+
 @router.get("/{task_id}", response_model=TaskResponse)
 def get_task(
     task_id: int,
