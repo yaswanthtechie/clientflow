@@ -1,5 +1,12 @@
+
 import { useEffect, useState } from "react";
-import { NavLink, Route, Routes, useNavigate, useLocation } from "react-router-dom";
+import {
+  NavLink,
+  Route,
+  Routes,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
 import apiClient from "./api/client";
 import ProtectedRoute from "./components/ProtectedRoute";
 import GuestRoute from "./components/GuestRoute";
@@ -8,6 +15,7 @@ import Projects from "./pages/Projects";
 import Tasks from "./pages/Tasks";
 import TimeEntries from "./pages/TimeEntries";
 import Invoices from "./pages/Invoices";
+import { formatCurrency } from "./utils/currency";
 
 const pages = [
   { to: "/", label: "Dashboard", end: true },
@@ -23,6 +31,11 @@ function Dashboard() {
     state: "checking",
     message: "Checking API connection...",
   });
+
+  const [dashboard, setDashboard] = useState(null);
+  const [dashboardState, setDashboardState] = useState("loading");
+  const [dashboardError, setDashboardError] = useState("");
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +68,67 @@ function Dashboard() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    setDashboardState("loading");
+    setDashboardError("");
+
+    apiClient
+      .get("/dashboard")
+      .then(({ data }) => {
+        if (!active) return;
+
+        setDashboard(data);
+        setDashboardState("success");
+      })
+      .catch((err) => {
+        if (!active) return;
+
+        const detail = err.response?.data?.detail;
+
+        setDashboardError(
+          typeof detail === "string"
+            ? detail
+            : "Unable to load dashboard metrics. Please try again."
+        );
+        setDashboardState("error");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [retryCount]);
+
+  const metrics = [
+    {
+      label: "Total Clients",
+      value: dashboard?.total_clients ?? 0,
+    },
+    {
+      label: "Active Projects",
+      value: dashboard?.active_projects ?? 0,
+    },
+    {
+      label: "Hours This Month",
+      value: `${Number(
+        dashboard?.total_hours_logged_this_month ?? 0
+      ).toFixed(2)} hrs`,
+    },
+    {
+      label: "Unpaid Invoices",
+      value: formatCurrency(
+        dashboard?.invoice_totals?.unpaid_cents ?? 0
+      ),
+    },
+    {
+      label: "Paid Invoices",
+      value: formatCurrency(
+        dashboard?.invoice_totals?.paid_cents ?? 0
+      ),
+    },
+  ];
+
   return (
     <>
       <header className="page-heading">
@@ -65,20 +139,44 @@ function Dashboard() {
         </p>
       </header>
 
-      <section className="dashboard-grid">
-        <article className="panel">
-          <p className="eyebrow">YOUR WORKSPACE</p>
-          <h2>Everything, in one place.</h2>
-          <p className="muted">
-            Explore clients, projects, and invoices from your workspace.
+      <section className="metrics-grid" aria-label="Dashboard metrics">
+        {dashboardState === "loading" && (
+          <p className="muted" role="status">
+            Loading dashboard metrics...
           </p>
-        </article>
+        )}
 
+        {dashboardState === "error" && (
+          <div className="panel dashboard-error" role="alert">
+            <p>{dashboardError}</p>
+            <button
+              type="button"
+              className="login-button"
+              onClick={() => setRetryCount((count) => count + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
+        {dashboardState === "success" &&
+          metrics.map((metric) => (
+            <article className="panel metric-card" key={metric.label}>
+              <p className="eyebrow">{metric.label}</p>
+              <h2>{metric.value}</h2>
+            </article>
+          ))}
+      </section>
+
+      <section className="dashboard-grid">
         <article className="panel">
           <p className="eyebrow">SYSTEM STATUS</p>
           <h2>Backend connection</h2>
           <p className="health-status" role="status" aria-live="polite">
-            <span className={`status-dot ${health.state}`} aria-hidden="true" />
+            <span
+              className={`status-dot ${health.state}`}
+              aria-hidden="true"
+            />
             {health.message}
           </p>
           <code className="endpoint-label">GET /health</code>
@@ -241,7 +339,11 @@ export default function App() {
 
         <div className="sidebar-bottom">
           {isAuthenticated ? (
-            <button className="logout-button" type="button" onClick={handleLogout}>
+            <button
+              className="logout-button"
+              type="button"
+              onClick={handleLogout}
+            >
               Logout
             </button>
           ) : (
