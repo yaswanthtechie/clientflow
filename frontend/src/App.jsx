@@ -7,6 +7,7 @@ import Clients from "./pages/Clients";
 import Projects from "./pages/Projects";
 import Tasks from "./pages/Tasks";
 import TimeEntries from "./pages/TimeEntries";
+import Invoices from "./pages/Invoices";
 
 const pages = [
   { to: "/", label: "Dashboard", end: true },
@@ -82,20 +83,6 @@ function Dashboard() {
           </p>
           <code className="endpoint-label">GET /health</code>
         </article>
-      </section>
-    </>
-  );
-}
-
-function Placeholder({ title }) {
-  return (
-    <>
-      <h1>{title}</h1>
-      <section className="panel">
-        <h2>Coming soon</h2>
-        <p className="muted">
-          {title} functionality will be added in a future update.
-        </p>
       </section>
     </>
   );
@@ -279,7 +266,7 @@ export default function App() {
               <Route path="/projects" element={<Projects />} />
               <Route path="/tasks" element={<Tasks />} />
               <Route path="/time-entries" element={<TimeEntries />} />
-              <Route path="/invoices" element={<Placeholder title="Invoices" />} />
+              <Route path="/invoices" element={<Invoices />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
