@@ -1,12 +1,5 @@
-
 import { useEffect, useState } from "react";
-import {
-  NavLink,
-  Route,
-  Routes,
-  useNavigate,
-  useLocation,
-} from "react-router-dom";
+import { NavLink, Route, Routes, useNavigate, useLocation } from "react-router-dom";
 import apiClient from "./api/client";
 import ProtectedRoute from "./components/ProtectedRoute";
 import GuestRoute from "./components/GuestRoute";
@@ -116,7 +109,7 @@ function Dashboard() {
       ).toFixed(2)} hrs`,
     },
     {
-      label: "Unpaid Invoices",
+      label: "Unpaid (Draft and Sent)",
       value: formatCurrency(
         dashboard?.invoice_totals?.unpaid_cents ?? 0
       ),
@@ -173,10 +166,7 @@ function Dashboard() {
           <p className="eyebrow">SYSTEM STATUS</p>
           <h2>Backend connection</h2>
           <p className="health-status" role="status" aria-live="polite">
-            <span
-              className={`status-dot ${health.state}`}
-              aria-hidden="true"
-            />
+            <span className={`status-dot ${health.state}`} aria-hidden="true" />
             {health.message}
           </p>
           <code className="endpoint-label">GET /health</code>
@@ -339,11 +329,7 @@ export default function App() {
 
         <div className="sidebar-bottom">
           {isAuthenticated ? (
-            <button
-              className="logout-button"
-              type="button"
-              onClick={handleLogout}
-            >
+            <button className="logout-button" type="button" onClick={handleLogout}>
               Logout
             </button>
           ) : (

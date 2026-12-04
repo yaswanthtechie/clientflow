@@ -126,7 +126,7 @@ a {
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
+  grid-template-columns: 1fr;
   gap: 20px;
 }
 
@@ -209,7 +209,7 @@ a {
 }
 
 .dashboard-error p {
-  color: #c0392b;
+  color: #bd4545;
   margin-bottom: 16px;
 }
 
@@ -225,10 +225,6 @@ a {
 
   .content-container {
     padding: 24px 18px;
-  }
-
-  .dashboard-grid {
-    grid-template-columns: 1fr;
   }
 
   .metrics-grid {
