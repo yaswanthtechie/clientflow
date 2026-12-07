@@ -239,7 +239,7 @@ function Login() {
         <p className="muted">Sign in to access your workspace.</p>
       </div>
 
-      {registered && (
+      {registered && !error && (
         <p className="success-message" role="status">
           Registration successful! Please sign in.
         </p>
@@ -289,7 +289,7 @@ function Login() {
         </button>
       </form>
 
-      <p className="muted" style={{ marginTop: "20px", textAlign: "center" }}>
+      <p className="muted auth-switch">
         Don't have an account? <NavLink to="/register">Create account</NavLink>
       </p>
     </section>
@@ -410,16 +410,17 @@ function Register() {
         </button>
       </form>
 
-      <p className="muted" style={{ marginTop: "20px", textAlign: "center" }}>
+      <p className="muted auth-switch">
         Already have an account? <NavLink to="/login">Sign in</NavLink>
       </p>
     </section>
   );
 }
+
 function NotFound() {
   return (
     <section className="panel">
-      <h1>404 â€” Page not found</h1>
+      <h1>404 &mdash; Page not found</h1>
       <NavLink to="/">Return to dashboard</NavLink>
     </section>
   );

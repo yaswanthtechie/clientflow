@@ -521,3 +521,8 @@ a {
   font-size: 13px;
   font-weight: 600;
 }
+
+.auth-switch {
+  margin-top: 20px;
+  text-align: center;
+}
