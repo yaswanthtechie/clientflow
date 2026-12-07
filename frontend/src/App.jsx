@@ -179,6 +179,7 @@ function Dashboard() {
 function Login() {
   const navigate = useNavigate();
   const location = useLocation();
+  const registered = location.state?.registered;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -238,6 +239,12 @@ function Login() {
         <p className="muted">Sign in to access your workspace.</p>
       </div>
 
+      {registered && (
+        <p className="success-message" role="status">
+          Registration successful! Please sign in.
+        </p>
+      )}
+
       <form className="login-form" onSubmit={handleSubmit}>
         <label className="form-field">
           Email address
@@ -281,14 +288,138 @@ function Login() {
           {loading ? "Signing in..." : "Sign in"}
         </button>
       </form>
+
+      <p className="muted" style={{ marginTop: "20px", textAlign: "center" }}>
+        Don't have an account? <NavLink to="/register">Create account</NavLink>
+      </p>
     </section>
   );
 }
 
+function Register() {
+  const navigate = useNavigate();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (password.length < 8 || password.length > 128) {
+      setError("Password must be between 8 and 128 characters.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      await apiClient.post("/auth/register", {
+        email: cleanEmail,
+        password,
+      });
+
+      navigate("/login", {
+        replace: true,
+        state: { registered: true },
+      });
+    } catch (err) {
+      if (err.response?.status === 409) {
+        setError("This email is already registered. Please sign in.");
+      } else if (err.response?.status === 422) {
+        setError("Please enter a valid email and password.");
+      } else if (err.response) {
+        setError("Registration failed. Please try again later.");
+      } else {
+        setError("Unable to connect to the server. Check the backend.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="login-panel">
+      <div className="login-heading">
+        <p className="eyebrow">CLIENTFLOW ACCOUNT</p>
+        <h1>Create your account</h1>
+        <p className="muted">Register to start managing your workspace.</p>
+      </div>
+
+      <form className="login-form" onSubmit={handleSubmit}>
+        <label className="form-field">
+          Email address
+          <input
+            className="login-input"
+            type="email"
+            placeholder="you@example.com"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            maxLength={255}
+            required
+          />
+        </label>
+
+        <label className="form-field">
+          Password
+          <input
+            className="login-input"
+            type="password"
+            placeholder="Minimum 8 characters"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="new-password"
+            minLength={8}
+            maxLength={128}
+            required
+          />
+        </label>
+
+        <label className="form-field">
+          Confirm password
+          <input
+            className="login-input"
+            type="password"
+            placeholder="Re-enter your password"
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            autoComplete="new-password"
+            maxLength={128}
+            required
+          />
+        </label>
+
+        {error && (
+          <p className="login-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        <button className="login-button" type="submit" disabled={loading}>
+          {loading ? "Creating account..." : "Create account"}
+        </button>
+      </form>
+
+      <p className="muted" style={{ marginTop: "20px", textAlign: "center" }}>
+        Already have an account? <NavLink to="/login">Sign in</NavLink>
+      </p>
+    </section>
+  );
+}
 function NotFound() {
   return (
     <section className="panel">
-      <h1>404 — Page not found</h1>
+      <h1>404 â€” Page not found</h1>
       <NavLink to="/">Return to dashboard</NavLink>
     </section>
   );
@@ -346,6 +477,7 @@ export default function App() {
           <Routes>
             <Route element={<GuestRoute />}>
               <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
             </Route>
 
             <Route element={<ProtectedRoute />}>
