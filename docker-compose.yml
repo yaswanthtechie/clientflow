@@ -9,18 +9,25 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-clientflow} -d ${POSTGRES_DB:-clientflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   backend:
     build: ./backend
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://clientflow:change-me-for-local-development@db:5432/clientflow}
       FRONTEND_ORIGIN: http://localhost:5173
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Add JWT_SECRET_KEY to your .env file}
     ports:
       - "8000:8000"
     volumes:
       - ./backend:/app
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
   frontend:
     build: ./frontend

@@ -11,8 +11,8 @@ ClientFlow is a full-stack freelancer project and invoice management application
 
 ## Local development
 
-1. Copy `.env.example` to `.env` and update local values if needed.
-2. Start the application with `docker compose up --build`.
+1. Copy `.env.example` to `.env`. The values work for local development. Change the passwords and `JWT_SECRET_KEY` before using them anywhere else.
+2. Start the application with `docker compose up --build`. The backend waits for the database and applies migrations automatically.
 3. Open the frontend at `http://localhost:5173` and API documentation at `http://localhost:8000/docs`.
 
 ## Currency
