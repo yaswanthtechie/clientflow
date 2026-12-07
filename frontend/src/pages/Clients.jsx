@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import apiClient from "../api/client";
 import { formatCurrency } from "../utils/currency";
 
@@ -216,7 +216,7 @@ export default function Clients() {
           </p>
         )}
 
-        {!loading && error && (
+        {!loading && error && clients.length === 0 && (
           <div className="panel">
             <p className="login-error" role="alert">{error}</p>
             <button
