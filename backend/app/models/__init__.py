@@ -1,5 +1,6 @@
-﻿from app.models.client import Client
+from app.models.client import Client
 from app.models.invoice import Invoice
+from app.models.invoice_item import InvoiceItem
 from app.models.project import Project
 from app.models.task import Task
 from app.models.time_entry import TimeEntry
@@ -12,4 +13,5 @@ __all__ = [
     "Task",
     "TimeEntry",
     "Invoice",
+    "InvoiceItem",
 ]

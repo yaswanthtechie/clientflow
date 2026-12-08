@@ -9,6 +9,12 @@ function getErrorMessage(err, fallback) {
   return typeof detail === "string" ? detail : fallback;
 }
 
+function formatInvoiceDate(value) {
+  if (!value) return "?";
+
+  return new Date(`${value}T00:00:00`).toLocaleDateString("en-IN");
+}
+
 export default function Invoices() {
   const [clients, setClients] = useState([]);
   const [selectedClient, setSelectedClient] = useState("");
@@ -436,7 +442,8 @@ export default function Invoices() {
                   <th>Client</th>
                   <th>Total</th>
                   <th>Status</th>
-                  <th>Date</th>
+                  <th>Issue date</th>
+                  <th>Due date</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -449,7 +456,10 @@ export default function Invoices() {
 
                   return (
                     <tr key={invoice.id}>
-                      <td>#{invoice.id}</td>
+                      <td>
+                        {invoice.invoice_number ||
+                          `INV-${String(invoice.id).padStart(4, "0")}`}
+                      </td>
                       <td>
                         {client?.name || `Client #${invoice.client_id}`}
                       </td>
@@ -485,9 +495,12 @@ export default function Invoices() {
                         </select>
                       </td>
 
+                      <td>{formatInvoiceDate(invoice.issue_date)}</td>
+
                       <td>
-                        {new Date(invoice.created_at).toLocaleDateString(
-                          "en-IN"
+                        {formatInvoiceDate(invoice.due_date)}
+                        {invoice.is_overdue && (
+                          <span className="overdue-label">OVERDUE</span>
                         )}
                       </td>
 

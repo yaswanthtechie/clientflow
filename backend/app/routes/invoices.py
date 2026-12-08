@@ -1,9 +1,12 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.client import Client
 from app.models.invoice import Invoice
+from app.models.invoice_item import InvoiceItem
 from app.models.project import Project
 from app.models.task import Task
 from app.models.time_entry import TimeEntry
@@ -97,11 +100,32 @@ def create_invoice(
             detail="One or more time entries are already invoiced",
         )
 
-    total_minutes = sum(entry.minutes for entry in entries)
+    tasks = {
+        task.id: task.title
+        for task in db.query(Task)
+        .filter(Task.id.in_([entry.task_id for entry in entries]))
+        .all()
+    }
 
-    total_cents = (
-        total_minutes * client.hourly_rate_cents + 30
-    ) // 60
+    item_data = []
+    for entry in entries:
+        amount_cents = (
+            entry.minutes * client.hourly_rate_cents + 30
+        ) // 60
+
+        item_data.append(
+            {
+                "time_entry_id": entry.id,
+                "description": (
+                    f"{tasks[entry.task_id]} - {entry.worked_on.isoformat()}"
+                ),
+                "minutes": entry.minutes,
+                "unit_rate_cents": client.hourly_rate_cents,
+                "amount_cents": amount_cents,
+            }
+        )
+
+    total_cents = sum(item["amount_cents"] for item in item_data)
 
     if total_cents > 2_147_483_647:
         raise HTTPException(
@@ -109,14 +133,27 @@ def create_invoice(
             detail="Invoice total exceeds the maximum supported amount",
         )
 
+    issue_date = datetime.now(timezone.utc).date()
+    due_date = issue_date + timedelta(days=14)
+
     invoice = Invoice(
         client_id=client.id,
         total_cents=total_cents,
         status="draft",
+        issue_date=issue_date,
+        due_date=due_date,
     )
 
     db.add(invoice)
     db.flush()
+
+    for item in item_data:
+        db.add(
+            InvoiceItem(
+                invoice_id=invoice.id,
+                **item,
+            )
+        )
 
     for entry in entries:
         entry.invoice_id = invoice.id
