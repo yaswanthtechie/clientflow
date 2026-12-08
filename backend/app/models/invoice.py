@@ -1,15 +1,16 @@
-from datetime import datetime
+from datetime import date, datetime, timezone
 from typing import Literal
 
 from sqlalchemy import (
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Integer,
     String,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -45,8 +46,28 @@ class Invoice(Base):
         server_default="draft",
     )
 
+    issue_date: Mapped[date] = mapped_column(Date, nullable=False)
+
+    due_date: Mapped[date] = mapped_column(Date, nullable=False)
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
     )
+
+    items: Mapped[list["InvoiceItem"]] = relationship(
+        "InvoiceItem",
+        back_populates="invoice",
+        cascade="all, delete-orphan",
+        order_by="InvoiceItem.id",
+    )
+
+    @property
+    def invoice_number(self) -> str:
+        return f"INV-{self.id:04d}"
+
+    @property
+    def is_overdue(self) -> bool:
+        today = datetime.now(timezone.utc).date()
+        return self.status == "sent" and self.due_date < today

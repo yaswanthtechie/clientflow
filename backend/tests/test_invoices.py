@@ -257,7 +257,9 @@ def test_cannot_access_another_users_invoice(client):
         },
     )
     assert created.status_code == 201, created.text
-    invoice_id = created.json()["id"]
+    invoice = created.json()
+    assert len(invoice["items"]) == 1
+    invoice_id = invoice["id"]
 
     retrieved = client.get(
         f"/invoices/{invoice_id}",
@@ -514,3 +516,236 @@ def test_paid_invoice_cannot_be_deleted(client):
     )
     assert retrieved.status_code == 200
     assert retrieved.json()["status"] == "paid"
+
+def test_invoice_details_include_number_dates_and_items(client):
+    from datetime import datetime, timedelta, timezone
+
+    headers = register_and_login(client, "invoice-details@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    entry_one = create_time_entry(client, headers, task_id, 60)
+    entry_two = create_time_entry(client, headers, task_id, 30)
+
+    created = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [
+                entry_one.json()["id"],
+                entry_two.json()["id"],
+            ],
+        },
+    )
+
+    assert created.status_code == 201, created.text
+    invoice = created.json()
+
+    today = datetime.now(timezone.utc).date()
+    assert invoice["invoice_number"] == f"INV-{invoice['id']:04d}"
+    assert invoice["issue_date"] == today.isoformat()
+    assert invoice["due_date"] == (
+        today + timedelta(days=14)
+    ).isoformat()
+
+    assert invoice["total_cents"] == 7500
+    assert len(invoice["items"]) == 2
+
+    first_item, second_item = invoice["items"]
+
+    assert first_item["description"] == (
+        "Prepare invoice report - 2026-10-28"
+    )
+    assert first_item["minutes"] == 60
+    assert first_item["unit_rate_cents"] == 5000
+    assert first_item["amount_cents"] == 5000
+
+    assert second_item["description"] == (
+        "Prepare invoice report - 2026-10-28"
+    )
+    assert second_item["minutes"] == 30
+    assert second_item["unit_rate_cents"] == 5000
+    assert second_item["amount_cents"] == 2500
+
+    assert invoice["total_cents"] == sum(
+        item["amount_cents"] for item in invoice["items"]
+    )
+
+    retrieved = client.get(
+        f"/invoices/{invoice['id']}",
+        headers=headers,
+    )
+    assert retrieved.status_code == 200, retrieved.text
+    assert len(retrieved.json()["items"]) == 2
+
+
+def test_invoice_items_keep_original_hourly_rate_snapshot(client):
+    headers = register_and_login(client, "invoice-rate-snapshot@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    entry = create_time_entry(client, headers, task_id, 60)
+    assert entry.status_code == 201, entry.text
+
+    created = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [entry.json()["id"]],
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    invoice_id = created.json()["id"]
+    original_item = created.json()["items"][0]
+
+    assert original_item["unit_rate_cents"] == 5000
+    assert original_item["amount_cents"] == 5000
+
+    updated_client = client.patch(
+        f"/clients/{client_id}",
+        headers=headers,
+        json={"hourly_rate_cents": 8000},
+    )
+    assert updated_client.status_code == 200, updated_client.text
+    assert updated_client.json()["hourly_rate_cents"] == 8000
+
+    retrieved = client.get(
+        f"/invoices/{invoice_id}",
+        headers=headers,
+    )
+    assert retrieved.status_code == 200, retrieved.text
+
+    item = retrieved.json()["items"][0]
+    assert item["unit_rate_cents"] == 5000
+    assert item["amount_cents"] == 5000
+    assert retrieved.json()["total_cents"] == 5000
+
+
+def test_invoice_overdue_is_calculated_from_status_and_due_date(client):
+    from datetime import datetime, timedelta, timezone
+
+    from app.models.invoice import Invoice
+
+    headers = register_and_login(client, "invoice-overdue@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    entry = create_time_entry(client, headers, task_id)
+    assert entry.status_code == 201, entry.text
+
+    created = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [entry.json()["id"]],
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    invoice_id = created.json()["id"]
+    yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
+    today = datetime.now(timezone.utc).date()
+
+    db = TestingSessionLocal()
+    try:
+        invoice = db.get(Invoice, invoice_id)
+        invoice.status = "sent"
+        invoice.due_date = yesterday
+        db.commit()
+    finally:
+        db.close()
+
+    overdue = client.get(
+        f"/invoices/{invoice_id}",
+        headers=headers,
+    )
+    assert overdue.status_code == 200, overdue.text
+    assert overdue.json()["is_overdue"] is True
+
+    db = TestingSessionLocal()
+    try:
+        invoice = db.get(Invoice, invoice_id)
+        invoice.due_date = today
+        db.commit()
+    finally:
+        db.close()
+
+    due_today = client.get(
+        f"/invoices/{invoice_id}",
+        headers=headers,
+    )
+    assert due_today.status_code == 200, due_today.text
+    assert due_today.json()["is_overdue"] is False
+
+    db = TestingSessionLocal()
+    try:
+        invoice = db.get(Invoice, invoice_id)
+        invoice.due_date = yesterday
+        invoice.status = "draft"
+        db.commit()
+    finally:
+        db.close()
+
+    draft = client.get(
+        f"/invoices/{invoice_id}",
+        headers=headers,
+    )
+    assert draft.status_code == 200, draft.text
+    assert draft.json()["is_overdue"] is False
+
+
+def test_delete_invoice_removes_items_and_releases_time_entries(client):
+    from app.models.invoice_item import InvoiceItem
+
+    headers = register_and_login(client, "invoice-delete-items@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    entry = create_time_entry(client, headers, task_id)
+    assert entry.status_code == 201, entry.text
+    entry_id = entry.json()["id"]
+
+    created = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [entry_id],
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    invoice_id = created.json()["id"]
+
+    db = TestingSessionLocal()
+    try:
+        assert (
+            db.query(InvoiceItem)
+            .filter(InvoiceItem.invoice_id == invoice_id)
+            .count()
+            == 1
+        )
+    finally:
+        db.close()
+
+    deleted = client.delete(
+        f"/invoices/{invoice_id}",
+        headers=headers,
+    )
+    assert deleted.status_code == 204, deleted.text
+
+    db = TestingSessionLocal()
+    try:
+        assert (
+            db.query(InvoiceItem)
+            .filter(InvoiceItem.invoice_id == invoice_id)
+            .count()
+            == 0
+        )
+
+        released_entry = db.get(TimeEntry, entry_id)
+        assert released_entry is not None
+        assert released_entry.billed is False
+        assert released_entry.invoice_id is None
+    finally:
+        db.close()

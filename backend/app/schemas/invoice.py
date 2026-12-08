@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -22,11 +22,27 @@ class InvoiceStatusUpdate(BaseModel):
     status: Literal["draft", "sent", "paid"]
 
 
+class InvoiceItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    time_entry_id: int | None
+    description: str
+    minutes: int
+    unit_rate_cents: int
+    amount_cents: int
+
+
 class InvoiceResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    invoice_number: str
     client_id: int
     total_cents: int
     status: Literal["draft", "sent", "paid"]
+    issue_date: date
+    due_date: date
+    is_overdue: bool
     created_at: datetime
+    items: list[InvoiceItemResponse]
