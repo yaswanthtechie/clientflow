@@ -103,6 +103,12 @@ def create_invoice(
         total_minutes * client.hourly_rate_cents + 30
     ) // 60
 
+    if total_cents > 2_147_483_647:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Invoice total exceeds the maximum supported amount",
+        )
+
     invoice = Invoice(
         client_id=client.id,
         total_cents=total_cents,
@@ -158,6 +164,24 @@ def update_invoice_status(
     db: Session = Depends(get_db),
 ) -> Invoice:
     invoice = get_owned_invoice(invoice_id, user_id, db)
+
+    if payload.status == invoice.status:
+        return invoice
+
+    allowed_transitions = {
+        "draft": {"sent"},
+        "sent": {"draft", "paid"},
+        "paid": set(),
+    }
+
+    if payload.status not in allowed_transitions[invoice.status]:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                f"Cannot change invoice status from "
+                f"'{invoice.status}' to '{payload.status}'"
+            ),
+        )
 
     invoice.status = payload.status
 

@@ -468,9 +468,20 @@ export default function Invoices() {
                           disabled={updatingId === invoice.id}
                           aria-label={`Status for invoice ${invoice.id}`}
                         >
-                          <option value="draft">Draft</option>
-                          <option value="sent">Sent</option>
-                          <option value="paid">Paid</option>
+                          {(invoice.status === "draft"
+                            ? ["draft", "sent"]
+                            : invoice.status === "sent"
+                              ? ["sent", "draft", "paid"]
+                              : ["paid"]
+                          ).map((invoiceStatus) => (
+                            <option
+                              key={invoiceStatus}
+                              value={invoiceStatus}
+                            >
+                              {invoiceStatus.charAt(0).toUpperCase() +
+                                invoiceStatus.slice(1)}
+                            </option>
+                          ))}
                         </select>
                       </td>
 

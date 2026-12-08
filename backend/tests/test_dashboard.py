@@ -30,11 +30,19 @@ def create_dashboard_invoice(client, headers, client_id, task_id, minutes, statu
     )
     assert invoice.status_code == 201, invoice.text
 
-    if status_value != "draft":
+    if status_value in ("sent", "paid"):
         updated = client.patch(
             f"/invoices/{invoice.json()['id']}/status",
             headers=headers,
-            json={"status": status_value},
+            json={"status": "sent"},
+        )
+        assert updated.status_code == 200, updated.text
+
+    if status_value == "paid":
+        updated = client.patch(
+            f"/invoices/{invoice.json()['id']}/status",
+            headers=headers,
+            json={"status": "paid"},
         )
         assert updated.status_code == 200, updated.text
 
