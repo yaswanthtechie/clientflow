@@ -130,14 +130,68 @@ def test_update_invoice_status(client):
     assert created.status_code == 201, created.text
     invoice_id = created.json()["id"]
 
-    for invoice_status in ("sent", "paid", "draft"):
-        response = client.patch(
+    def update_status(new_status):
+        return client.patch(
             f"/invoices/{invoice_id}/status",
             headers=headers,
-            json={"status": invoice_status},
+            json={"status": new_status},
         )
-        assert response.status_code == 200, response.text
-        assert response.json()["status"] == invoice_status
+
+    # Repeating the current status is allowed.
+    response = update_status("draft")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "draft"
+
+    # draft -> sent is allowed.
+    response = update_status("sent")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "sent"
+
+    # Repeating sent is allowed.
+    response = update_status("sent")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "sent"
+
+    # sent -> draft is allowed.
+    response = update_status("draft")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "draft"
+
+    # draft -> paid is rejected.
+    response = update_status("paid")
+    assert response.status_code == 409
+    assert "draft" in response.json()["detail"]
+    assert "paid" in response.json()["detail"]
+
+    # The rejected transition must leave the status unchanged.
+    response = client.get(f"/invoices/{invoice_id}", headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "draft"
+
+    # draft -> sent -> paid is allowed.
+    response = update_status("sent")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "sent"
+
+    response = update_status("paid")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "paid"
+
+    # Repeating paid is allowed, but paid cannot move backwards.
+    response = update_status("paid")
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "paid"
+
+    for invalid_status in ("draft", "sent"):
+        response = update_status(invalid_status)
+        assert response.status_code == 409
+        assert "paid" in response.json()["detail"]
+
+    # Paid remains final after rejected transitions.
+    response = client.get(f"/invoices/{invoice_id}", headers=headers)
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "paid"
+
 
 
 def test_delete_invoice_releases_time_entries(client):
@@ -298,6 +352,49 @@ def test_invalid_invoice_status_is_rejected(client):
     )
     assert response.status_code == 422
 
+def test_invoice_total_overflow_is_rejected_without_billing_entries(client):
+    headers = register_and_login(client, "invoice-overflow@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    entry = create_time_entry(
+        client,
+        headers,
+        task_id,
+        minutes=25_769_804,
+    )
+    assert entry.status_code == 201, entry.text
+    entry_id = entry.json()["id"]
+
+    response = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [entry_id],
+        },
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == (
+        "Invoice total exceeds the maximum supported amount"
+    )
+
+    invoices = client.get("/invoices", headers=headers)
+    assert invoices.status_code == 200, invoices.text
+    assert invoices.json() == []
+
+    db = TestingSessionLocal()
+    try:
+        saved_entry = db.query(TimeEntry).filter(
+            TimeEntry.id == entry_id
+        ).first()
+        assert saved_entry is not None
+        assert saved_entry.billed is False
+        assert saved_entry.invoice_id is None
+    finally:
+        db.close()
+
+
 def test_invoice_total_rounds_to_nearest_cent(client):
     headers = register_and_login(client, "invoice-rounding@example.com")
     client_id, task_id = create_invoice_context(client, headers)
@@ -390,6 +487,13 @@ def test_paid_invoice_cannot_be_deleted(client):
     )
     assert created.status_code == 201, created.text
     invoice_id = created.json()["id"]
+
+    sent = client.patch(
+        f"/invoices/{invoice_id}/status",
+        headers=headers,
+        json={"status": "sent"},
+    )
+    assert sent.status_code == 200, sent.text
 
     updated = client.patch(
         f"/invoices/{invoice_id}/status",
