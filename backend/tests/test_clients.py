@@ -106,3 +106,49 @@ def test_negative_hourly_rate_is_rejected(client):
 
     response = create_client(client, headers, rate=-1)
     assert response.status_code == 422
+
+
+def test_create_client_accepts_maximum_hourly_rate(client):
+    headers = register_and_login(client, "max-create@example.com")
+
+    response = create_client(client, headers, rate=2_147_483_647)
+
+    assert response.status_code == 201, response.text
+    assert response.json()["hourly_rate_cents"] == 2_147_483_647
+
+
+def test_create_client_rejects_hourly_rate_above_maximum(client):
+    headers = register_and_login(client, "above-max-create@example.com")
+
+    response = create_client(client, headers, rate=2_147_483_648)
+
+    assert response.status_code == 422
+
+
+def test_update_client_accepts_maximum_hourly_rate(client):
+    headers = register_and_login(client, "max-update@example.com")
+    created = create_client(client, headers)
+    assert created.status_code == 201, created.text
+
+    response = client.patch(
+        f"/clients/{created.json()['id']}",
+        headers=headers,
+        json={"hourly_rate_cents": 2_147_483_647},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["hourly_rate_cents"] == 2_147_483_647
+
+
+def test_update_client_rejects_hourly_rate_above_maximum(client):
+    headers = register_and_login(client, "above-max-update@example.com")
+    created = create_client(client, headers)
+    assert created.status_code == 201, created.text
+
+    response = client.patch(
+        f"/clients/{created.json()['id']}",
+        headers=headers,
+        json={"hourly_rate_cents": 2_147_483_648},
+    )
+
+    assert response.status_code == 422
