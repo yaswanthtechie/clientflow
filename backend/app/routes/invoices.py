@@ -1,7 +1,21 @@
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
+from xml.sax.saxutils import escape
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import (
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
 
 from app.database import get_db
 from app.models.client import Client
@@ -254,3 +268,120 @@ def delete_invoice(
     db.commit()
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.get("/{invoice_id}/pdf")
+def download_invoice_pdf(
+    invoice_id: int,
+    user_id: int = Depends(get_current_user_id),
+    db: Session = Depends(get_db),
+) -> Response:
+    invoice = get_owned_invoice(invoice_id, user_id, db)
+    client = db.get(Client, invoice.client_id)
+
+    if client is None:
+        raise HTTPException(status_code=404, detail="Client not found")
+
+    buffer = BytesIO()
+    document = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=18 * mm,
+        leftMargin=18 * mm,
+        topMargin=18 * mm,
+        bottomMargin=18 * mm,
+    )
+
+    styles = getSampleStyleSheet()
+    story = []
+
+    def money(cents: int) -> str:
+        return f"INR {cents / 100:,.2f}"
+
+    story.append(Paragraph("INVOICE", styles["Title"]))
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph(
+        f"<b>Invoice:</b> {escape(invoice.invoice_number)}",
+        styles["Normal"],
+    ))
+    story.append(Paragraph(
+        f"<b>Client:</b> {escape(client.name)}",
+        styles["Normal"],
+    ))
+    story.append(Paragraph(
+        f"<b>Email:</b> {escape(client.email or 'N/A')}",
+        styles["Normal"],
+    ))
+    story.append(Paragraph(
+        f"<b>Issue date:</b> {invoice.issue_date.isoformat()}",
+        styles["Normal"],
+    ))
+    story.append(Paragraph(
+        f"<b>Due date:</b> {invoice.due_date.isoformat()}",
+        styles["Normal"],
+    ))
+    story.append(Paragraph(
+        f"<b>Status:</b> {escape(invoice.status.title())}",
+        styles["Normal"],
+    ))
+    story.append(Spacer(1, 8 * mm))
+
+    table_data = [[
+        "Description",
+        "Time",
+        "Rate",
+        "Amount",
+    ]]
+
+    if invoice.items:
+        for item in invoice.items:
+            table_data.append([
+                Paragraph(escape(item.description), styles["BodyText"]),
+                f"{item.minutes} min",
+                money(item.unit_rate_cents) + "/hr",
+                money(item.amount_cents),
+            ])
+    else:
+        table_data.append([
+            Paragraph("Billed time", styles["BodyText"]),
+            "-",
+            "-",
+            money(invoice.total_cents),
+        ])
+
+    table = Table(
+        table_data,
+        colWidths=[82 * mm, 24 * mm, 32 * mm, 34 * mm],
+        repeatRows=1,
+    )
+    table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#243447")),
+        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D5DCE3")),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
+        ("PADDING", (0, 0), (-1, -1), 7),
+        ("BACKGROUND", (0, 1), (-1, -1), colors.whitesmoke),
+    ]))
+
+    story.append(table)
+    story.append(Spacer(1, 8 * mm))
+    story.append(Paragraph(
+        f"<b>Total: {money(invoice.total_cents)}</b>",
+        styles["Heading2"],
+    ))
+
+    document.build(story)
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{invoice.invoice_number}.pdf"'
+            )
+        },
+    )

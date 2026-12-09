@@ -26,6 +26,7 @@ export default function TimeEntries() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -115,6 +116,42 @@ export default function TimeEntries() {
       );
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleExportCsv() {
+    setError("");
+    setSuccess("");
+    setExporting(true);
+
+    try {
+      const response = await apiClient.get(
+        "/export/time-entries.csv",
+        { responseType: "blob" }
+      );
+
+      const blob = new Blob([response.data], {
+        type: "text/csv;charset=utf-8;",
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = "time-entries.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setSuccess("Time entries exported successfully.");
+    } catch (err) {
+      setError(
+        getErrorMessage(
+          err,
+          "Unable to export time entries. Please try again."
+        )
+      );
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -234,7 +271,16 @@ export default function TimeEntries() {
       )}
 
       <section className="panel">
-        <h2>Recorded time</h2>
+        <div className="section-heading">
+          <h2>Recorded time</h2>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={exporting}
+          >
+            {exporting ? "Exporting..." : "Export CSV"}
+          </button>
+        </div>
 
         {loading ? (
           <p className="muted" role="status">Loading time entries...</p>

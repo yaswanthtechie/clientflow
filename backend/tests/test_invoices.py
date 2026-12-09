@@ -749,3 +749,68 @@ def test_delete_invoice_removes_items_and_releases_time_entries(client):
         assert released_entry.invoice_id is None
     finally:
         db.close()
+
+def test_download_invoice_pdf(client):
+    headers = register_and_login(client, "invoice-pdf@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    entry = create_time_entry(client, headers, task_id, 60)
+    assert entry.status_code == 201, entry.text
+
+    created = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [entry.json()["id"]],
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    invoice_id = created.json()["id"]
+    response = client.get(
+        f"/invoices/{invoice_id}/pdf",
+        headers=headers,
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.content.startswith(b"%PDF")
+    assert response.headers["content-type"] == "application/pdf"
+    assert f'INV-{invoice_id:04d}.pdf' in response.headers[
+        "content-disposition"
+    ]
+
+
+def test_download_invoice_pdf_requires_authentication(client):
+    response = client.get("/invoices/1/pdf")
+    assert response.status_code == 401
+
+
+def test_download_invoice_pdf_hides_another_users_invoice(client):
+    owner_headers = register_and_login(
+        client, "invoice-pdf-owner@example.com"
+    )
+    client_id, task_id = create_invoice_context(client, owner_headers)
+
+    entry = create_time_entry(client, owner_headers, task_id)
+    assert entry.status_code == 201, entry.text
+
+    created = client.post(
+        "/invoices",
+        headers=owner_headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [entry.json()["id"]],
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    other_headers = register_and_login(
+        client, "invoice-pdf-other@example.com"
+    )
+    response = client.get(
+        f"/invoices/{created.json()['id']}/pdf",
+        headers=other_headers,
+    )
+
+    assert response.status_code == 404
