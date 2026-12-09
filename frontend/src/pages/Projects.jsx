@@ -4,7 +4,13 @@ import apiClient from "../api/client";
 
 
 function formatHours(minutes = 0) {
-  return (minutes / 60).toFixed(2);
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours === 0) return `${remainingMinutes} min`;
+  if (remainingMinutes === 0) return `${hours}h`;
+
+  return `${hours}h ${remainingMinutes}m`;
 }
 
 export default function Projects() {
@@ -388,13 +394,13 @@ export default function Projects() {
                       <p className="muted">Status: {project.status}</p>
                       <div className="project-time-totals">
                         <p className="muted">
-                          Total: {formatHours(project.total_minutes)} hours
+                          Total: {formatHours(project.total_minutes)}
                         </p>
                         <p className="muted">
-                          Billed: {formatHours(project.billed_minutes)} hours
+                          Billed: {formatHours(project.billed_minutes)}
                         </p>
                         <p className="muted">
-                          Unbilled: {formatHours(project.unbilled_minutes)} hours
+                          Unbilled: {formatHours(project.unbilled_minutes)}
                         </p>
                       </div>
                       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>

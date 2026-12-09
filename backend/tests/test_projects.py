@@ -153,7 +153,6 @@ def test_other_user_cannot_get_update_or_delete_project(client):
 
 def test_project_totals_remain_after_rename_and_archive(client):
     from tests.test_tasks import create_task
-
     from tests.test_time_entries import create_time_entry
 
     headers = register_and_login(client, "project-totals-rename@example.com")

@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 
+from tests.test_invoices import create_time_entry
 from tests.test_tasks import (
     create_client,
     create_project,
@@ -11,7 +12,6 @@ from tests.test_tasks import (
 def test_end_to_end_project_totals_and_paid_invoice(client):
     headers = register_and_login(client, "project-totals-e2e@example.com")
 
-    # Create client, project and task.
     client_id = create_client(client, headers, "E2E Client")
     project_id = create_project(client, headers, client_id, "E2E Project")
 
@@ -19,7 +19,6 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
     assert task.status_code == 201, task.text
     task_id = task.json()["id"]
 
-    # Create a time entry for the current UTC date.
     entry = client.post(
         "/time-entries",
         headers=headers,
@@ -31,7 +30,6 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
     )
     assert entry.status_code == 201, entry.text
 
-    # Verify project totals before invoicing.
     before_invoice = client.get(
         f"/projects/{project_id}",
         headers=headers,
@@ -41,7 +39,6 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
     assert before_invoice.json()["billed_minutes"] == 0
     assert before_invoice.json()["unbilled_minutes"] == 120
 
-    # Create invoice.
     invoice_response = client.post(
         "/invoices",
         headers=headers,
@@ -54,7 +51,6 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
     invoice_id = invoice_response.json()["id"]
     assert invoice_response.json()["status"] == "draft"
 
-    # Mark invoice as sent.
     sent = client.patch(
         f"/invoices/{invoice_id}/status",
         headers=headers,
@@ -63,7 +59,6 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
     assert sent.status_code == 200, sent.text
     assert sent.json()["status"] == "sent"
 
-    # Mark invoice as paid.
     paid = client.patch(
         f"/invoices/{invoice_id}/status",
         headers=headers,
@@ -72,7 +67,6 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
     assert paid.status_code == 200, paid.text
     assert paid.json()["status"] == "paid"
 
-    # Verify project totals after invoicing.
     after_invoice = client.get(
         f"/projects/{project_id}",
         headers=headers,
@@ -82,7 +76,6 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
     assert after_invoice.json()["billed_minutes"] == 120
     assert after_invoice.json()["unbilled_minutes"] == 0
 
-    # Verify dashboard totals.
     dashboard = client.get("/dashboard", headers=headers)
     assert dashboard.status_code == 200, dashboard.text
     dashboard_data = dashboard.json()
@@ -91,4 +84,34 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
     assert dashboard_data["active_projects"] == 1
     assert dashboard_data["total_hours_logged_this_month"] == 2.0
     assert dashboard_data["invoice_totals"]["unpaid_cents"] == 0
-    assert dashboard_data["invoice_totals"]["paid_cents"] > 0
+    assert dashboard_data["invoice_totals"]["paid_cents"] == 10000
+
+
+def test_project_totals_split_billed_and_unbilled_entries(client):
+    headers = register_and_login(client, "project-totals-mixed@example.com")
+    client_id = create_client(client, headers, "Mixed Client")
+    project_id = create_project(client, headers, client_id, "Mixed Project")
+    task = create_task(client, headers, project_id, "Mixed Task")
+    assert task.status_code == 201, task.text
+    task_id = task.json()["id"]
+
+    billed_entry = create_time_entry(client, headers, task_id, 60)
+    unbilled_entry = create_time_entry(client, headers, task_id, 45)
+    assert billed_entry.status_code == 201, billed_entry.text
+    assert unbilled_entry.status_code == 201, unbilled_entry.text
+
+    invoice = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [billed_entry.json()["id"]],
+        },
+    )
+    assert invoice.status_code == 201, invoice.text
+
+    project = client.get(f"/projects/{project_id}", headers=headers)
+    assert project.status_code == 200, project.text
+    assert project.json()["total_minutes"] == 105
+    assert project.json()["billed_minutes"] == 60
+    assert project.json()["unbilled_minutes"] == 45

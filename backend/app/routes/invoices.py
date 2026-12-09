@@ -23,6 +23,7 @@ from app.models.invoice_item import InvoiceItem
 from app.models.project import Project
 from app.models.task import Task
 from app.models.time_entry import TimeEntry
+from app.schemas.client import MAX_INTEGER_CENTS
 from app.schemas.invoice import (
     InvoiceCreate,
     InvoiceResponse,
@@ -122,9 +123,7 @@ def create_invoice(
 
     item_data = []
     for entry in entries:
-        amount_cents = (
-            entry.minutes * client.hourly_rate_cents + 30
-        ) // 60
+        amount_cents = (entry.minutes * client.hourly_rate_cents + 30) // 60
 
         item_data.append(
             {
@@ -140,7 +139,7 @@ def create_invoice(
 
     total_cents = sum(item["amount_cents"] for item in item_data)
 
-    if total_cents > 2_147_483_647:
+    if total_cents > MAX_INTEGER_CENTS:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Invoice total exceeds the maximum supported amount",
@@ -255,9 +254,7 @@ def delete_invoice(
             detail="Paid invoices cannot be deleted",
         )
 
-    entries = db.query(TimeEntry).filter(
-        TimeEntry.invoice_id == invoice.id
-    ).all()
+    entries = db.query(TimeEntry).filter(TimeEntry.invoice_id == invoice.id).all()
 
     for entry in entries:
         entry.invoice_id = None
@@ -299,77 +296,101 @@ def download_invoice_pdf(
 
     story.append(Paragraph("INVOICE", styles["Title"]))
     story.append(Spacer(1, 8 * mm))
-    story.append(Paragraph(
-        f"<b>Invoice:</b> {escape(invoice.invoice_number)}",
-        styles["Normal"],
-    ))
-    story.append(Paragraph(
-        f"<b>Client:</b> {escape(client.name)}",
-        styles["Normal"],
-    ))
-    story.append(Paragraph(
-        f"<b>Email:</b> {escape(client.email or 'N/A')}",
-        styles["Normal"],
-    ))
-    story.append(Paragraph(
-        f"<b>Issue date:</b> {invoice.issue_date.isoformat()}",
-        styles["Normal"],
-    ))
-    story.append(Paragraph(
-        f"<b>Due date:</b> {invoice.due_date.isoformat()}",
-        styles["Normal"],
-    ))
-    story.append(Paragraph(
-        f"<b>Status:</b> {escape(invoice.status.title())}",
-        styles["Normal"],
-    ))
+    story.append(
+        Paragraph(
+            f"<b>Invoice:</b> {escape(invoice.invoice_number)}",
+            styles["Normal"],
+        )
+    )
+    story.append(
+        Paragraph(
+            f"<b>Client:</b> {escape(client.name)}",
+            styles["Normal"],
+        )
+    )
+    story.append(
+        Paragraph(
+            f"<b>Email:</b> {escape(client.email or 'N/A')}",
+            styles["Normal"],
+        )
+    )
+    story.append(
+        Paragraph(
+            f"<b>Issue date:</b> {invoice.issue_date.isoformat()}",
+            styles["Normal"],
+        )
+    )
+    story.append(
+        Paragraph(
+            f"<b>Due date:</b> {invoice.due_date.isoformat()}",
+            styles["Normal"],
+        )
+    )
+    story.append(
+        Paragraph(
+            f"<b>Status:</b> {escape(invoice.status.title())}",
+            styles["Normal"],
+        )
+    )
     story.append(Spacer(1, 8 * mm))
 
-    table_data = [[
-        "Description",
-        "Time",
-        "Rate",
-        "Amount",
-    ]]
+    table_data = [
+        [
+            "Description",
+            "Time",
+            "Rate",
+            "Amount",
+        ]
+    ]
 
     if invoice.items:
         for item in invoice.items:
-            table_data.append([
-                Paragraph(escape(item.description), styles["BodyText"]),
-                f"{item.minutes} min",
-                money(item.unit_rate_cents) + "/hr",
-                money(item.amount_cents),
-            ])
+            table_data.append(
+                [
+                    Paragraph(escape(item.description), styles["BodyText"]),
+                    f"{item.minutes} min",
+                    money(item.unit_rate_cents) + "/hr",
+                    money(item.amount_cents),
+                ]
+            )
     else:
-        table_data.append([
-            Paragraph("Billed time", styles["BodyText"]),
-            "-",
-            "-",
-            money(invoice.total_cents),
-        ])
+        table_data.append(
+            [
+                Paragraph("Billed time", styles["BodyText"]),
+                "-",
+                "-",
+                money(invoice.total_cents),
+            ]
+        )
 
     table = Table(
         table_data,
         colWidths=[82 * mm, 24 * mm, 32 * mm, 34 * mm],
         repeatRows=1,
     )
-    table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#243447")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D5DCE3")),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
-        ("PADDING", (0, 0), (-1, -1), 7),
-        ("BACKGROUND", (0, 1), (-1, -1), colors.whitesmoke),
-    ]))
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#243447")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#D5DCE3")),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
+                ("PADDING", (0, 0), (-1, -1), 7),
+                ("BACKGROUND", (0, 1), (-1, -1), colors.whitesmoke),
+            ]
+        )
+    )
 
     story.append(table)
     story.append(Spacer(1, 8 * mm))
-    story.append(Paragraph(
-        f"<b>Total: {money(invoice.total_cents)}</b>",
-        styles["Heading2"],
-    ))
+    story.append(
+        Paragraph(
+            f"<b>Total: {money(invoice.total_cents)}</b>",
+            styles["Heading2"],
+        )
+    )
 
     document.build(story)
     pdf_bytes = buffer.getvalue()
