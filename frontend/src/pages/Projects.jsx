@@ -2,11 +2,25 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 
+
+function formatHours(minutes = 0) {
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+
+  if (hours === 0) return `${remainingMinutes} min`;
+  if (remainingMinutes === 0) return `${hours}h`;
+
+  return `${hours}h ${remainingMinutes}m`;
+}
+
 export default function Projects() {
   const [clients, setClients] = useState([]);
   const [selectedClient, setSelectedClient] = useState("");
   const [projects, setProjects] = useState([]);
   const [projectName, setProjectName] = useState("");
+  const [editingProjectId, setEditingProjectId] = useState(null);
+  const [editingProjectName, setEditingProjectName] = useState("");
+  const [renamingProjectId, setRenamingProjectId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [projectsLoading, setProjectsLoading] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -118,6 +132,49 @@ export default function Projects() {
       }
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function handleRenameProject(event, project) {
+    event.preventDefault();
+    setActionError("");
+    setSuccess("");
+
+    const cleanName = editingProjectName.trim();
+
+    if (!cleanName) {
+      setActionError("Project name is required.");
+      return;
+    }
+
+    if (cleanName.length > 255) {
+      setActionError("Project name must be 255 characters or less.");
+      return;
+    }
+
+    try {
+      setRenamingProjectId(project.id);
+      const response = await apiClient.patch(`/projects/${project.id}`, {
+        name: cleanName,
+      });
+
+      setProjects((currentProjects) =>
+        currentProjects.map((item) =>
+          item.id === project.id ? response.data : item
+        )
+      );
+
+      setEditingProjectId(null);
+      setEditingProjectName("");
+      setSuccess("Project renamed successfully.");
+    } catch (err) {
+      setActionError(
+        err.response?.status === 422
+          ? "Invalid project name. Please check your input."
+          : "Unable to rename project. Please try again."
+      );
+    } finally {
+      setRenamingProjectId(null);
     }
   }
 
@@ -257,7 +314,8 @@ export default function Projects() {
                 {projects.map((project) => {
                   const busy =
                     updatingProjectId === project.id ||
-                    deletingProjectId === project.id;
+                    deletingProjectId === project.id ||
+                    renamingProjectId === project.id;
 
                   return (
                     <article
@@ -267,11 +325,84 @@ export default function Projects() {
                         borderBottom: "1px solid #e4eaf0",
                       }}
                     >
-                      <h3 style={{ margin: "0 0 8px" }}>{project.name}</h3>
+                      {editingProjectId === project.id ? (
+                        <form
+                          className="login-form"
+                          onSubmit={(event) => handleRenameProject(event, project)}
+                        >
+                          <label className="form-field">
+                            Project name
+                            <input
+                              className="login-input"
+                              type="text"
+                              value={editingProjectName}
+                              onChange={(event) =>
+                                setEditingProjectName(event.target.value)
+                              }
+                              maxLength={255}
+                              required
+                              autoFocus
+                            />
+                          </label>
+                          <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                            <button
+                              className="login-button"
+                              type="submit"
+                              style={{ maxWidth: "150px" }}
+                              disabled={busy}
+                            >
+                              {renamingProjectId === project.id
+                                ? "Saving..."
+                                : "Save Name"}
+                            </button>
+                            <button
+                              className="delete-button"
+                              type="button"
+                              style={{ maxWidth: "150px" }}
+                              disabled={busy}
+                              onClick={() => {
+                                setEditingProjectId(null);
+                                setEditingProjectName("");
+                              }}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+                          <h3 style={{ margin: "0 0 8px" }}>{project.name}</h3>
+                          <button
+                            className="login-button"
+                            type="button"
+                            style={{ maxWidth: "130px" }}
+                            disabled={busy}
+                            onClick={() => {
+                              setEditingProjectId(project.id);
+                              setEditingProjectName(project.name);
+                              setActionError("");
+                              setSuccess("");
+                            }}
+                          >
+                            Rename
+                          </button>
+                        </div>
+                      )}
 <p className="muted">
   Client: {clients.find((client) => client.id === project.client_id)?.name || "Unknown client"}
 </p>
                       <p className="muted">Status: {project.status}</p>
+                      <div className="project-time-totals">
+                        <p className="muted">
+                          Total: {formatHours(project.total_minutes)}
+                        </p>
+                        <p className="muted">
+                          Billed: {formatHours(project.billed_minutes)}
+                        </p>
+                        <p className="muted">
+                          Unbilled: {formatHours(project.unbilled_minutes)}
+                        </p>
+                      </div>
                       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                         <button
                           className="login-button"

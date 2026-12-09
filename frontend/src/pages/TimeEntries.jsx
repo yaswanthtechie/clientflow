@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 import { downloadBlob } from "../utils/download";
 
-const MAX_MINUTES = 2_147_483_647;
+const MAX_MINUTES = 1440;
 
 function getErrorMessage(err, fallback) {
   const detail = err.response?.data?.detail;
@@ -89,7 +89,7 @@ export default function TimeEntries() {
 
     if (numericMinutes > MAX_MINUTES) {
       setError(
-        `Minutes must not exceed ${MAX_MINUTES.toLocaleString("en-IN")}.`
+        `Time entry cannot exceed ${MAX_MINUTES.toLocaleString("en-IN")} minutes (24 hours).`
       );
       return;
     }

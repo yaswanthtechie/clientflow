@@ -356,11 +356,20 @@ def test_invoice_total_overflow_is_rejected_without_billing_entries(client):
     headers = register_and_login(client, "invoice-overflow@example.com")
     client_id, task_id = create_invoice_context(client, headers)
 
+    # Use the maximum supported hourly rate.
+    updated_client = client.patch(
+        f"/clients/{client_id}",
+        headers=headers,
+        json={"hourly_rate_cents": 2_147_483_647},
+    )
+    assert updated_client.status_code == 200, updated_client.text
+
+    # 1440 minutes is valid, but its invoice amount exceeds the limit.
     entry = create_time_entry(
         client,
         headers,
         task_id,
-        minutes=25_769_804,
+        minutes=1440,
     )
     assert entry.status_code == 201, entry.text
     entry_id = entry.json()["id"]
