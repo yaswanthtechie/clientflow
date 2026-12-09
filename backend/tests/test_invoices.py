@@ -1,6 +1,8 @@
-from conftest import TestingSessionLocal
-from app.models.time_entry import TimeEntry
+from io import BytesIO
 
+from app.models.time_entry import TimeEntry
+from conftest import TestingSessionLocal
+from pypdf import PdfReader
 from tests.test_tasks import (
     create_client,
     create_project,
@@ -23,12 +25,8 @@ def create_time_entry(client, headers, task_id, minutes=60):
 
 def create_invoice_context(client, headers):
     client_id = create_client(client, headers, "Invoice Test Client")
-    project_id = create_project(
-        client, headers, client_id, "Invoice Test Project"
-    )
-    task_response = create_task(
-        client, headers, project_id, "Prepare invoice report"
-    )
+    project_id = create_project(client, headers, client_id, "Invoice Test Project")
+    task_response = create_task(client, headers, project_id, "Prepare invoice report")
     assert task_response.status_code == 201, task_response.text
 
     return client_id, task_response.json()["id"]
@@ -193,7 +191,6 @@ def test_update_invoice_status(client):
     assert response.json()["status"] == "paid"
 
 
-
 def test_delete_invoice_releases_time_entries(client):
     headers = register_and_login(client, "invoice-delete@example.com")
     client_id, task_id = create_invoice_context(client, headers)
@@ -354,6 +351,7 @@ def test_invalid_invoice_status_is_rejected(client):
     )
     assert response.status_code == 422
 
+
 def test_invoice_total_overflow_is_rejected_without_billing_entries(client):
     headers = register_and_login(client, "invoice-overflow@example.com")
     client_id, task_id = create_invoice_context(client, headers)
@@ -387,9 +385,7 @@ def test_invoice_total_overflow_is_rejected_without_billing_entries(client):
 
     db = TestingSessionLocal()
     try:
-        saved_entry = db.query(TimeEntry).filter(
-            TimeEntry.id == entry_id
-        ).first()
+        saved_entry = db.query(TimeEntry).filter(TimeEntry.id == entry_id).first()
         assert saved_entry is not None
         assert saved_entry.billed is False
         assert saved_entry.invoice_id is None
@@ -517,6 +513,7 @@ def test_paid_invoice_cannot_be_deleted(client):
     assert retrieved.status_code == 200
     assert retrieved.json()["status"] == "paid"
 
+
 def test_invoice_details_include_number_dates_and_items(client):
     from datetime import datetime, timedelta, timezone
 
@@ -544,25 +541,19 @@ def test_invoice_details_include_number_dates_and_items(client):
     today = datetime.now(timezone.utc).date()
     assert invoice["invoice_number"] == f"INV-{invoice['id']:04d}"
     assert invoice["issue_date"] == today.isoformat()
-    assert invoice["due_date"] == (
-        today + timedelta(days=14)
-    ).isoformat()
+    assert invoice["due_date"] == (today + timedelta(days=14)).isoformat()
 
     assert invoice["total_cents"] == 7500
     assert len(invoice["items"]) == 2
 
     first_item, second_item = invoice["items"]
 
-    assert first_item["description"] == (
-        "Prepare invoice report - 2026-10-28"
-    )
+    assert first_item["description"] == ("Prepare invoice report - 2026-10-28")
     assert first_item["minutes"] == 60
     assert first_item["unit_rate_cents"] == 5000
     assert first_item["amount_cents"] == 5000
 
-    assert second_item["description"] == (
-        "Prepare invoice report - 2026-10-28"
-    )
+    assert second_item["description"] == ("Prepare invoice report - 2026-10-28")
     assert second_item["minutes"] == 30
     assert second_item["unit_rate_cents"] == 5000
     assert second_item["amount_cents"] == 2500
@@ -720,9 +711,7 @@ def test_delete_invoice_removes_items_and_releases_time_entries(client):
     db = TestingSessionLocal()
     try:
         assert (
-            db.query(InvoiceItem)
-            .filter(InvoiceItem.invoice_id == invoice_id)
-            .count()
+            db.query(InvoiceItem).filter(InvoiceItem.invoice_id == invoice_id).count()
             == 1
         )
     finally:
@@ -737,9 +726,7 @@ def test_delete_invoice_removes_items_and_releases_time_entries(client):
     db = TestingSessionLocal()
     try:
         assert (
-            db.query(InvoiceItem)
-            .filter(InvoiceItem.invoice_id == invoice_id)
-            .count()
+            db.query(InvoiceItem).filter(InvoiceItem.invoice_id == invoice_id).count()
             == 0
         )
 
@@ -749,6 +736,7 @@ def test_delete_invoice_removes_items_and_releases_time_entries(client):
         assert released_entry.invoice_id is None
     finally:
         db.close()
+
 
 def test_download_invoice_pdf(client):
     headers = register_and_login(client, "invoice-pdf@example.com")
@@ -776,9 +764,7 @@ def test_download_invoice_pdf(client):
     assert response.status_code == 200, response.text
     assert response.content.startswith(b"%PDF")
     assert response.headers["content-type"] == "application/pdf"
-    assert f'INV-{invoice_id:04d}.pdf' in response.headers[
-        "content-disposition"
-    ]
+    assert f"INV-{invoice_id:04d}.pdf" in response.headers["content-disposition"]
 
 
 def test_download_invoice_pdf_requires_authentication(client):
@@ -787,9 +773,7 @@ def test_download_invoice_pdf_requires_authentication(client):
 
 
 def test_download_invoice_pdf_hides_another_users_invoice(client):
-    owner_headers = register_and_login(
-        client, "invoice-pdf-owner@example.com"
-    )
+    owner_headers = register_and_login(client, "invoice-pdf-owner@example.com")
     client_id, task_id = create_invoice_context(client, owner_headers)
 
     entry = create_time_entry(client, owner_headers, task_id)
@@ -805,12 +789,79 @@ def test_download_invoice_pdf_hides_another_users_invoice(client):
     )
     assert created.status_code == 201, created.text
 
-    other_headers = register_and_login(
-        client, "invoice-pdf-other@example.com"
-    )
+    other_headers = register_and_login(client, "invoice-pdf-other@example.com")
     response = client.get(
         f"/invoices/{created.json()['id']}/pdf",
         headers=other_headers,
     )
 
     assert response.status_code == 404
+
+
+def read_pdf_text(content):
+    reader = PdfReader(BytesIO(content))
+    return "\n".join(page.extract_text() for page in reader.pages)
+
+
+def test_invoice_pdf_shows_items_and_total(client):
+    headers = register_and_login(client, "invoice-pdf-text@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    entry_one = create_time_entry(client, headers, task_id, 60)
+    entry_two = create_time_entry(client, headers, task_id, 30)
+    created = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [
+                entry_one.json()["id"],
+                entry_two.json()["id"],
+            ],
+        },
+    )
+    assert created.status_code == 201, created.text
+    invoice = created.json()
+
+    response = client.get(f"/invoices/{invoice['id']}/pdf", headers=headers)
+    assert response.status_code == 200, response.text
+
+    text = read_pdf_text(response.content)
+    assert invoice["invoice_number"] in text
+    assert "Invoice Test Client" in text
+    assert "INR 50.00" in text
+    assert "INR 25.00" in text
+    assert "Total: INR 75.00" in text
+
+
+def test_invoice_pdf_for_invoice_without_items(client):
+    from app.models.invoice_item import InvoiceItem
+
+    headers = register_and_login(client, "invoice-pdf-legacy@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    entry = create_time_entry(client, headers, task_id, 60)
+    created = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [entry.json()["id"]],
+        },
+    )
+    assert created.status_code == 201, created.text
+    invoice_id = created.json()["id"]
+
+    db = TestingSessionLocal()
+    try:
+        db.query(InvoiceItem).filter(InvoiceItem.invoice_id == invoice_id).delete()
+        db.commit()
+    finally:
+        db.close()
+
+    response = client.get(f"/invoices/{invoice_id}/pdf", headers=headers)
+    assert response.status_code == 200, response.text
+
+    text = read_pdf_text(response.content)
+    assert "Billed time" in text
+    assert "Total: INR 50.00" in text

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
+import { downloadBlob } from "../utils/download";
 
 const MAX_MINUTES = 2_147_483_647;
 
@@ -130,18 +131,11 @@ export default function TimeEntries() {
         { responseType: "blob" }
       );
 
-      const blob = new Blob([response.data], {
-        type: "text/csv;charset=utf-8;",
-      });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = url;
-      link.download = "time-entries.csv";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      downloadBlob(
+        response.data,
+        "time-entries.csv",
+        "text/csv;charset=utf-8;"
+      );
       setSuccess("Time entries exported successfully.");
     } catch (err) {
       setError(

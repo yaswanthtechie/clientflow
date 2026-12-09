@@ -10,8 +10,8 @@ from app.database import get_db
 from app.routes.auth import router as auth_router
 from app.routes.clients import router as clients_router
 from app.routes.dashboard import router as dashboard_router
-from app.routes.invoices import router as invoices_router
 from app.routes.exports import router as exports_router
+from app.routes.invoices import router as invoices_router
 from app.routes.projects import router as projects_router
 from app.routes.tasks import router as tasks_router
 from app.routes.time_entries import router as time_entries_router

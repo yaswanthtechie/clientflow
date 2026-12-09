@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 import { formatCurrency } from "../utils/currency";
+import { downloadBlob } from "../utils/download";
 
 function getErrorMessage(err, fallback) {
   const detail = err.response?.data?.detail;
@@ -253,19 +254,11 @@ export default function Invoices() {
         { responseType: "blob" }
       );
 
-      const blob = new Blob([response.data], {
-        type: "application/pdf",
-      });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = url;
-      link.download =
-        `${invoice.invoice_number || `INV-${String(invoice.id).padStart(4, "0")}`}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      downloadBlob(
+        response.data,
+        `${invoice.invoice_number}.pdf`,
+        "application/pdf"
+      );
     } catch (err) {
       setError(
         getErrorMessage(
