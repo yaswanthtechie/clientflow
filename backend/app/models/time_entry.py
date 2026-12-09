@@ -1,4 +1,4 @@
-﻿from datetime import date, datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     Boolean,
@@ -20,6 +20,10 @@ class TimeEntry(Base):
         CheckConstraint(
             "minutes > 0",
             name="ck_time_entries_minutes_positive",
+        ),
+        CheckConstraint(
+            "minutes <= 1440",
+            name="ck_time_entries_minutes_maximum",
         ),
     )
 

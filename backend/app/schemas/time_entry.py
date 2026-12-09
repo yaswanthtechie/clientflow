@@ -1,11 +1,11 @@
-﻿from datetime import date, datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class TimeEntryCreate(BaseModel):
     task_id: int = Field(gt=0)
-    minutes: int = Field(gt=0, strict=True)
+    minutes: int = Field(ge=1, le=1440, strict=True)
     worked_on: date
 
 

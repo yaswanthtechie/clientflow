@@ -127,7 +127,10 @@ def test_billed_time_entry_cannot_be_deleted(client):
     # Simulate an entry that has already been billed.
     db = TestingSessionLocal()
     try:
-        entry = db.get(__import__("app.models.time_entry", fromlist=["TimeEntry"]).TimeEntry, entry_id)
+        entry = db.get(
+            __import__("app.models.time_entry", fromlist=["TimeEntry"]).TimeEntry,
+            entry_id,
+        )
         assert entry is not None
         entry.billed = True
         db.commit()
@@ -140,8 +143,40 @@ def test_billed_time_entry_cannot_be_deleted(client):
     # The billed entry must remain in the database.
     db = TestingSessionLocal()
     try:
-        entry = db.get(__import__("app.models.time_entry", fromlist=["TimeEntry"]).TimeEntry, entry_id)
+        entry = db.get(
+            __import__("app.models.time_entry", fromlist=["TimeEntry"]).TimeEntry,
+            entry_id,
+        )
         assert entry is not None
         assert entry.billed is True
     finally:
         db.close()
+
+
+def test_time_entry_accepts_maximum_1440_minutes(client):
+    headers = register_and_login(client, "time-entry-max@example.com")
+    task_id = create_owned_task(client, headers)
+
+    response = create_time_entry(
+        client,
+        headers,
+        task_id,
+        minutes=1440,
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["minutes"] == 1440
+
+
+def test_time_entry_rejects_more_than_1440_minutes(client):
+    headers = register_and_login(client, "time-entry-over-max@example.com")
+    task_id = create_owned_task(client, headers)
+
+    response = create_time_entry(
+        client,
+        headers,
+        task_id,
+        minutes=1441,
+    )
+
+    assert response.status_code == 422, response.text

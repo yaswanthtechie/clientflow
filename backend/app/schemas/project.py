@@ -25,3 +25,6 @@ class ProjectResponse(BaseModel):
     name: str
     status: ProjectStatus
     created_at: datetime
+    total_minutes: int = 0
+    billed_minutes: int = 0
+    unbilled_minutes: int = 0
