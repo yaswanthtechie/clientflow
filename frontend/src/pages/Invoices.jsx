@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../api/client";
 import { formatCurrency } from "../utils/currency";
+import { downloadBlob } from "../utils/download";
 
 function getErrorMessage(err, fallback) {
   const detail = err.response?.data?.detail;
@@ -26,6 +27,7 @@ export default function Invoices() {
   const [creating, setCreating] = useState(false);
   const [updatingId, setUpdatingId] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -238,6 +240,34 @@ export default function Invoices() {
       );
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  async function handleDownloadPdf(invoice) {
+    setError("");
+    setSuccess("");
+    setDownloadingId(invoice.id);
+
+    try {
+      const response = await apiClient.get(
+        `/invoices/${invoice.id}/pdf`,
+        { responseType: "blob" }
+      );
+
+      downloadBlob(
+        response.data,
+        `${invoice.invoice_number}.pdf`,
+        "application/pdf"
+      );
+    } catch (err) {
+      setError(
+        getErrorMessage(
+          err,
+          "Unable to download invoice PDF. Please try again."
+        )
+      );
+    } finally {
+      setDownloadingId(null);
     }
   }
 
@@ -505,6 +535,16 @@ export default function Invoices() {
                       </td>
 
                       <td>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(invoice)}
+                          disabled={downloadingId === invoice.id}
+                        >
+                          {downloadingId === invoice.id
+                            ? "Downloading..."
+                            : "Download PDF"}
+                        </button>
+
                         {invoice.status === "paid" ? (
                           <span className="muted">
                             Cannot delete paid
