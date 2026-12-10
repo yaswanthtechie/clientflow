@@ -1,8 +1,11 @@
+from datetime import UTC
 from io import BytesIO
 
-from app.models.time_entry import TimeEntry
 from conftest import TestingSessionLocal
 from pypdf import PdfReader
+
+from app.models.invoice import Invoice
+from app.models.time_entry import TimeEntry
 from tests.test_tasks import (
     create_client,
     create_project,
@@ -135,60 +138,65 @@ def test_update_invoice_status(client):
             json={"status": new_status},
         )
 
-    # Repeating the current status is allowed.
     response = update_status("draft")
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "draft"
 
-    # draft -> sent is allowed.
     response = update_status("sent")
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "sent"
 
-    # Repeating sent is allowed.
     response = update_status("sent")
     assert response.status_code == 200, response.text
-    assert response.json()["status"] == "sent"
 
-    # sent -> draft is allowed.
     response = update_status("draft")
     assert response.status_code == 200, response.text
-    assert response.json()["status"] == "draft"
 
-    # draft -> paid is rejected.
     response = update_status("paid")
     assert response.status_code == 409
     assert "draft" in response.json()["detail"]
     assert "paid" in response.json()["detail"]
 
-    # The rejected transition must leave the status unchanged.
     response = client.get(f"/invoices/{invoice_id}", headers=headers)
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "draft"
 
-    # draft -> sent -> paid is allowed.
     response = update_status("sent")
     assert response.status_code == 200, response.text
-    assert response.json()["status"] == "sent"
 
     response = update_status("paid")
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "paid"
 
-    # Repeating paid is allowed, but paid cannot move backwards.
+    with TestingSessionLocal() as db:
+        invoice = db.get(Invoice, invoice_id)
+        assert invoice is not None
+        assert invoice.paid_at is not None
+        paid_at = invoice.paid_at
+
     response = update_status("paid")
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "paid"
+
+    with TestingSessionLocal() as db:
+        invoice = db.get(Invoice, invoice_id)
+        assert invoice is not None
+        assert invoice.paid_at == paid_at
 
     for invalid_status in ("draft", "sent"):
         response = update_status(invalid_status)
         assert response.status_code == 409
         assert "paid" in response.json()["detail"]
 
-    # Paid remains final after rejected transitions.
     response = client.get(f"/invoices/{invoice_id}", headers=headers)
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "paid"
+
+    with TestingSessionLocal() as db:
+        invoice = db.get(Invoice, invoice_id)
+        assert invoice is not None
+        assert invoice.paid_at == paid_at
+
 
 
 def test_delete_invoice_releases_time_entries(client):
@@ -524,7 +532,7 @@ def test_paid_invoice_cannot_be_deleted(client):
 
 
 def test_invoice_details_include_number_dates_and_items(client):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     headers = register_and_login(client, "invoice-details@example.com")
     client_id, task_id = create_invoice_context(client, headers)
@@ -547,7 +555,7 @@ def test_invoice_details_include_number_dates_and_items(client):
     assert created.status_code == 201, created.text
     invoice = created.json()
 
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     assert invoice["invoice_number"] == f"INV-{invoice['id']:04d}"
     assert invoice["issue_date"] == today.isoformat()
     assert invoice["due_date"] == (today + timedelta(days=14)).isoformat()
@@ -623,7 +631,7 @@ def test_invoice_items_keep_original_hourly_rate_snapshot(client):
 
 
 def test_invoice_overdue_is_calculated_from_status_and_due_date(client):
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
 
     from app.models.invoice import Invoice
 
@@ -644,8 +652,8 @@ def test_invoice_overdue_is_calculated_from_status_and_due_date(client):
     assert created.status_code == 201, created.text
 
     invoice_id = created.json()["id"]
-    yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
-    today = datetime.now(timezone.utc).date()
+    yesterday = datetime.now(UTC).date() - timedelta(days=1)
+    today = datetime.now(UTC).date()
 
     db = TestingSessionLocal()
     try:

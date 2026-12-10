@@ -1,5 +1,8 @@
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
+from conftest import TestingSessionLocal
+
+from app.models.invoice import Invoice
 from tests.test_tasks import (
     create_client,
     create_project,
@@ -15,7 +18,7 @@ def create_dashboard_invoice(client, headers, client_id, task_id, minutes, statu
         json={
             "task_id": task_id,
             "minutes": minutes,
-            "worked_on": datetime.now(timezone.utc).date().isoformat(),
+            "worked_on": datetime.now(UTC).date().isoformat(),
         },
     )
     assert entry.status_code == 201, entry.text
@@ -90,7 +93,7 @@ def test_dashboard_calculations_and_user_isolation(client):
     )
 
     # Previous-month time must not be included.
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     previous_month = today.replace(day=1) - timedelta(days=1)
     previous_entry = client.post(
         "/time-entries",
@@ -135,6 +138,166 @@ def test_dashboard_calculations_and_user_isolation(client):
     assert isinstance(data["invoice_totals"]["paid_cents"], int)
 
 
+
+def set_dashboard_invoice_dates(
+    invoice_id, issue_date, due_date, paid_at=None
+):
+    db = TestingSessionLocal()
+    try:
+        invoice = db.query(Invoice).filter(Invoice.id == invoice_id).one()
+        invoice.issue_date = issue_date
+        invoice.due_date = due_date
+        if paid_at is not None:
+            invoice.paid_at = paid_at
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_dashboard_overdue_and_monthly_income_metrics(client):
+    owner = register_and_login(client, "dashboard-metrics-owner@example.com")
+    other_user = register_and_login(client, "dashboard-metrics-other@example.com")
+
+    owner_client_id = create_client(client, owner, "Metrics Owner Client")
+    owner_project_id = create_project(
+        client, owner, owner_client_id, "Metrics Owner Project"
+    )
+    owner_task = create_task(client, owner, owner_project_id)
+    assert owner_task.status_code == 201, owner_task.text
+    owner_task_id = owner_task.json()["id"]
+
+    today = datetime.now(UTC).date()
+    month_start = today.replace(day=1)
+    previous_month = month_start - timedelta(days=1)
+    yesterday = today - timedelta(days=1)
+    tomorrow = today + timedelta(days=1)
+
+    # A sent invoice past its due date must be overdue.
+    overdue_sent = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "sent"
+    )
+    set_dashboard_invoice_dates(
+        overdue_sent["id"], month_start, yesterday
+    )
+
+    # Draft and paid invoices must never be counted as overdue.
+    overdue_draft = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "draft"
+    )
+    set_dashboard_invoice_dates(
+        overdue_draft["id"], month_start, yesterday
+    )
+
+    overdue_paid = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "paid"
+    )
+    set_dashboard_invoice_dates(
+        overdue_paid["id"],
+        previous_month,
+        yesterday,
+        datetime.combine(
+            previous_month,
+            datetime.min.time(),
+            tzinfo=UTC,
+        ),
+    )
+
+    # Due today and tomorrow are not overdue.
+    due_today = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "sent"
+    )
+    set_dashboard_invoice_dates(
+        due_today["id"], month_start, today
+    )
+
+    due_tomorrow = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "sent"
+    )
+    set_dashboard_invoice_dates(
+        due_tomorrow["id"], month_start, tomorrow
+    )
+
+    # Only invoices paid this month count as monthly income.
+    paid_this_month = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "paid"
+    )
+    set_dashboard_invoice_dates(
+        paid_this_month["id"],
+        month_start,
+        tomorrow,
+        datetime.combine(
+            month_start,
+            datetime.min.time(),
+            tzinfo=UTC,
+        ),
+    )
+
+    paid_last_month = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "paid"
+    )
+    set_dashboard_invoice_dates(
+        paid_last_month["id"],
+        previous_month,
+        tomorrow,
+        datetime.combine(
+            previous_month,
+            datetime.min.time(),
+            tzinfo=UTC,
+        ),
+    )
+
+    # Historical paid invoices with unknown payment dates must not
+    # be included in this month's income.
+    historical_paid = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "paid"
+    )
+    db = TestingSessionLocal()
+    try:
+        invoice = (
+            db.query(Invoice)
+            .filter(Invoice.id == historical_paid["id"])
+            .one()
+        )
+        invoice.paid_at = None
+        db.commit()
+    finally:
+        db.close()
+
+    sent_this_month = create_dashboard_invoice(
+        client, owner, owner_client_id, owner_task_id, 60, "sent"
+    )
+    set_dashboard_invoice_dates(
+        sent_this_month["id"], month_start, tomorrow
+    )
+
+    # Another user's overdue invoice must not affect the owner's metrics.
+    other_client_id = create_client(client, other_user, "Metrics Other Client")
+    other_project_id = create_project(
+        client, other_user, other_client_id, "Metrics Other Project"
+    )
+    other_task = create_task(client, other_user, other_project_id)
+    assert other_task.status_code == 201, other_task.text
+
+    other_overdue = create_dashboard_invoice(
+        client,
+        other_user,
+        other_client_id,
+        other_task.json()["id"],
+        60,
+        "sent",
+    )
+    set_dashboard_invoice_dates(
+        other_overdue["id"], month_start, yesterday
+    )
+
+    response = client.get("/dashboard", headers=owner)
+    assert response.status_code == 200, response.text
+
+    invoice_totals = response.json()["invoice_totals"]
+    assert invoice_totals["overdue_count"] == 1
+    assert invoice_totals["overdue_cents"] == 5000
+    assert invoice_totals["income_this_month_cents"] == 5000
+
 def test_dashboard_for_new_user_returns_zeros(client):
     headers = register_and_login(client, "dashboard-empty@example.com")
 
@@ -145,5 +308,11 @@ def test_dashboard_for_new_user_returns_zeros(client):
         "total_clients": 0,
         "active_projects": 0,
         "total_hours_logged_this_month": 0.0,
-        "invoice_totals": {"unpaid_cents": 0, "paid_cents": 0},
+        "invoice_totals": {
+                "unpaid_cents": 0,
+                "paid_cents": 0,
+                "overdue_count": 0,
+                "overdue_cents": 0,
+                "income_this_month_cents": 0,
+            },
     }

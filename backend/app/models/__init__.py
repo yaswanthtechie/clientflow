@@ -7,11 +7,11 @@ from app.models.time_entry import TimeEntry
 from app.models.user import User
 
 __all__ = [
-    "User",
     "Client",
+    "Invoice",
+    "InvoiceItem",
     "Project",
     "Task",
     "TimeEntry",
-    "Invoice",
-    "InvoiceItem",
+    "User",
 ]

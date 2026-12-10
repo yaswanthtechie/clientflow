@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from xml.sax.saxutils import escape
 
@@ -145,7 +145,7 @@ def create_invoice(
             detail="Invoice total exceeds the maximum supported amount",
         )
 
-    issue_date = datetime.now(timezone.utc).date()
+    issue_date = datetime.now(UTC).date()
     due_date = issue_date + timedelta(days=14)
 
     invoice = Invoice(
@@ -233,6 +233,9 @@ def update_invoice_status(
         )
 
     invoice.status = payload.status
+
+    if payload.status == "paid":
+        invoice.paid_at = datetime.now(UTC)
 
     db.commit()
     db.refresh(invoice)

@@ -120,6 +120,19 @@ function Dashboard() {
         dashboard?.invoice_totals?.paid_cents ?? 0
       ),
     },
+    {
+      label: "Overdue invoices",
+      value: dashboard?.invoice_totals?.overdue_count ?? 0,
+      description: formatCurrency(
+        dashboard?.invoice_totals?.overdue_cents ?? 0
+      ),
+    },
+    {
+      label: "Income this month",
+      value: formatCurrency(
+        dashboard?.invoice_totals?.income_this_month_cents ?? 0
+      ),
+    },
   ];
 
   return (
@@ -157,6 +170,9 @@ function Dashboard() {
             <article className="panel metric-card" key={metric.label}>
               <p className="eyebrow">{metric.label}</p>
               <h2>{metric.value}</h2>
+              {metric.description && (
+                <p className="muted">{metric.description}</p>
+              )}
             </article>
           ))}
       </section>

@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from typing import Literal
 
 from sqlalchemy import (
@@ -13,6 +13,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.models.invoice_item import InvoiceItem
 
 
 class Invoice(Base):
@@ -50,6 +51,11 @@ class Invoice(Base):
 
     due_date: Mapped[date] = mapped_column(Date, nullable=False)
 
+    paid_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),
@@ -69,5 +75,5 @@ class Invoice(Base):
 
     @property
     def is_overdue(self) -> bool:
-        today = datetime.now(timezone.utc).date()
+        today = datetime.now(UTC).date()
         return self.status == "sent" and self.due_date < today
