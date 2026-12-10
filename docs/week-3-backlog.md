@@ -1,5 +1,15 @@
 ﻿# Week 3 Backlog
 
+## Tracker
+
+| Day | Issue | Work | PR | Status |
+| --- | --- | --- | --- | --- |
+| Monday | #54 | Invoice status rules and total limit | #59 | Done |
+| Tuesday | #55 | Invoice number, dates, line items, overdue flag | #60 | Done |
+| Wednesday | #56 | Invoice PDF and time entry CSV | #61 | Done |
+| Thursday | #57 | Project hour totals and time entry limit | #62 | Done |
+| Friday | #58 | Demo, code review, scorecard | #63 | In review |
+
 ## Completed
 
 - [x] Add project time totals to the Projects API.

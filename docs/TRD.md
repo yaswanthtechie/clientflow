@@ -20,7 +20,11 @@ ClientFlow uses a React JavaScript frontend that communicates with a FastAPI RES
 - React uses a shared Axios API client for API requests and token attachment.
 - Backend calculates invoice totals; frontend values are not the source of truth.
 - Invoice items preserve billing details used when the invoice is created.
-- Paid invoices are final and cannot transition to another status.
+- Invoice status moves are draft to sent, and sent to paid or back to draft. Paid invoices are final. Any other change returns 409.
+- Money is stored as integer paise. Dates use UTC.
+- Each invoice line is rounded as (minutes times rate + 30) // 60, and the invoice total is the sum of its lines. A total above 2,147,483,647 paise returns 422.
+- The due date is 14 days after the issue date. Overdue is calculated (sent and past the due date, in UTC) and is not stored.
+- Invoice PDFs write amounts as INR, because the standard PDF fonts have no rupee sign. They also cannot show non-Latin characters in names.
 - Time entries cannot exceed 1,440 minutes (24 hours).
 - Project totals include total, billed, and unbilled minutes.
 - Project totals are retrieved efficiently without a separate query for every project.
@@ -39,19 +43,26 @@ ClientFlow uses a React JavaScript frontend that communicates with a FastAPI RES
 ### Clients
 - `POST /clients`
 - `GET /clients`
+- `GET /clients/{client_id}`
 - `PATCH /clients/{client_id}`
 - `DELETE /clients/{client_id}`
 
 ### Projects and Tasks
 - `POST /projects`
 - `GET /projects`
+- `GET /projects/{project_id}`
 - `PATCH /projects/{project_id}`
+- `DELETE /projects/{project_id}`
 - `POST /tasks`
 - `GET /tasks`
+- `GET /tasks/{task_id}`
+- `PATCH /tasks/{task_id}`
+- `DELETE /tasks/{task_id}`
 
 ### Time Entries
 - `POST /time-entries`
 - `GET /time-entries`
+- `DELETE /time-entries/{entry_id}`
 - `GET /export/time-entries.csv`
 
 ### Invoices
@@ -59,6 +70,7 @@ ClientFlow uses a React JavaScript frontend that communicates with a FastAPI RES
 - `GET /invoices`
 - `GET /invoices/{invoice_id}`
 - `PATCH /invoices/{invoice_id}/status`
+- `DELETE /invoices/{invoice_id}`
 - `GET /invoices/{invoice_id}/pdf`
 
 ### Dashboard and Health
@@ -68,4 +80,4 @@ ClientFlow uses a React JavaScript frontend that communicates with a FastAPI RES
 
 ## Docker Setup
 
-Docker Compose runs the PostgreSQL database, FastAPI backend, and React frontend. The backend applies Alembic migrations during container startup.
+Docker Compose runs the PostgreSQL database, FastAPI backend, and React frontend. The backend applies Alembic migrations during container startup. If a time entry is longer than 1,440 minutes, the time entry migration stops with a message and the backend does not start until that entry is fixed or deleted.
