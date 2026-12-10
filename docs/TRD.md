@@ -1,25 +1,83 @@
-# Technical Requirements Document
+﻿# Technical Requirements Document
 
 ## Architecture
 
-React JavaScript frontend calls a FastAPI REST API through Axios. FastAPI validates requests, enforces JWT-based ownership, applies business rules, and persists data in PostgreSQL through SQLAlchemy.
+ClientFlow uses a React JavaScript frontend that communicates with a FastAPI REST API through Axios. The backend validates requests, enforces JWT-based user ownership, applies business rules, and persists data in PostgreSQL using SQLAlchemy.
 
-## Stack
+## Technology Stack
 
-- React, JavaScript, Vite, Axios, React Router
-- FastAPI, Pydantic, SQLAlchemy, Alembic
-- PostgreSQL
-- Docker Compose
+- Frontend: React, JavaScript, Vite, Axios, React Router
+- Backend: FastAPI, Pydantic, SQLAlchemy
+- Database: PostgreSQL
+- Migrations: Alembic
+- Containerization: Docker Compose
+- Testing: Pytest
 
-## Technical rules
+## Core Technical Requirements
 
-- All protected resources must be owned by the authenticated user.
-- React must use one shared API client for base URL, token attachment, and error handling.
-- Backend services calculate invoice totals; frontend values are never the source of truth.
-- CORS permits only the frontend development or deployed origin.
-- Schema changes use Alembic migrations.
+- Protected resources must belong to the authenticated user.
+- JWT authentication is required for protected API endpoints.
+- React uses a shared Axios API client for API requests and token attachment.
+- Backend calculates invoice totals; frontend values are not the source of truth.
+- Invoice items preserve billing details used when the invoice is created.
+- Invoice status moves are draft to sent, and sent to paid or back to draft. Paid invoices are final. Any other change returns 409.
+- Money is stored as integer paise. Dates use UTC.
+- Each invoice line is rounded as (minutes times rate + 30) // 60, and the invoice total is the sum of its lines. A total above 2,147,483,647 paise returns 422.
+- The due date is 14 days after the issue date. Overdue is calculated (sent and past the due date, in UTC) and is not stored.
+- Invoice PDFs write amounts as INR, because the standard PDF fonts have no rupee sign. They also cannot show non-Latin characters in names.
+- Time entries cannot exceed 1,440 minutes (24 hours).
+- Project totals include total, billed, and unbilled minutes.
+- Project totals are retrieved efficiently without a separate query for every project.
+- CSV exports must escape formula-like cell values.
+- Invoice PDFs and time-entry CSV files are downloadable through authenticated endpoints.
+- CORS permits the configured frontend origin.
+- Database schema changes use Alembic migrations.
 
-## Initial API contract
+## API Contract
 
-- `GET /health` returns application status.
-- Future routes live under `auth`, `clients`, `projects`, `tasks`, `time-entries`, `invoices`, and `dashboard` routers.
+### Authentication
+- `POST /auth/register`
+- `POST /auth/login`
+- `GET /auth/me`
+
+### Clients
+- `POST /clients`
+- `GET /clients`
+- `GET /clients/{client_id}`
+- `PATCH /clients/{client_id}`
+- `DELETE /clients/{client_id}`
+
+### Projects and Tasks
+- `POST /projects`
+- `GET /projects`
+- `GET /projects/{project_id}`
+- `PATCH /projects/{project_id}`
+- `DELETE /projects/{project_id}`
+- `POST /tasks`
+- `GET /tasks`
+- `GET /tasks/{task_id}`
+- `PATCH /tasks/{task_id}`
+- `DELETE /tasks/{task_id}`
+
+### Time Entries
+- `POST /time-entries`
+- `GET /time-entries`
+- `DELETE /time-entries/{entry_id}`
+- `GET /export/time-entries.csv`
+
+### Invoices
+- `POST /invoices`
+- `GET /invoices`
+- `GET /invoices/{invoice_id}`
+- `PATCH /invoices/{invoice_id}/status`
+- `DELETE /invoices/{invoice_id}`
+- `GET /invoices/{invoice_id}/pdf`
+
+### Dashboard and Health
+- `GET /dashboard`
+- `GET /health`
+- `GET /health/ready`
+
+## Docker Setup
+
+Docker Compose runs the PostgreSQL database, FastAPI backend, and React frontend. The backend applies Alembic migrations during container startup. If a time entry is longer than 1,440 minutes, the time entry migration stops with a message and the backend does not start until that entry is fixed or deleted.
