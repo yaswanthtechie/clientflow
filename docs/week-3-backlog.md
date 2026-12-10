@@ -17,7 +17,7 @@
 - [x] Enforce the 1,440-minute maximum for time entries.
 - [x] Add a migration safety check for existing time entries above the limit.
 - [x] Test project totals and time-entry validation.
-- [x] Start the application from a fresh clone using Docker Compose.
+- [ ] Start the application from a fresh clone using Docker Compose (not run: no Docker on this machine).
 - [x] Verify registration, login, and dashboard access.
 - [x] Create a client, project, task, and time entry.
 - [x] Create an invoice and download its PDF.
