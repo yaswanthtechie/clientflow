@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import func
@@ -21,7 +21,7 @@ def get_dashboard(
     db: Session = Depends(get_db),
     user_id: int = Depends(get_current_user_id),
 ) -> DashboardResponse:
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     month_start = today.replace(day=1)
 
     if today.month == 12:
@@ -81,6 +81,48 @@ def get_dashboard(
         .scalar()
     )
 
+    overdue_query = (
+        db.query(Invoice)
+        .join(Client, Invoice.client_id == Client.id)
+        .filter(
+            Client.user_id == user_id,
+            Invoice.status == "sent",
+            Invoice.due_date < today,
+        )
+    )
+
+    overdue_count = overdue_query.with_entities(
+        func.count(Invoice.id)
+    ).scalar() or 0
+
+    overdue_cents = overdue_query.with_entities(
+        func.coalesce(func.sum(Invoice.total_cents), 0)
+    ).scalar() or 0
+
+    month_start_utc = datetime.combine(
+        month_start,
+        datetime.min.time(),
+        tzinfo=UTC,
+    )
+    next_month_start_utc = datetime.combine(
+        next_month_start,
+        datetime.min.time(),
+        tzinfo=UTC,
+    )
+
+    income_this_month_cents = (
+        db.query(func.coalesce(func.sum(Invoice.total_cents), 0))
+        .join(Client, Invoice.client_id == Client.id)
+        .filter(
+            Client.user_id == user_id,
+            Invoice.status == "paid",
+            Invoice.paid_at >= month_start_utc,
+            Invoice.paid_at < next_month_start_utc,
+        )
+        .scalar()
+        or 0
+    )
+
     return DashboardResponse(
         total_clients=int(total_clients),
         active_projects=int(active_projects),
@@ -88,5 +130,8 @@ def get_dashboard(
         invoice_totals=InvoiceTotals(
             unpaid_cents=int(unpaid_cents),
             paid_cents=int(paid_cents),
+            overdue_count=int(overdue_count),
+            overdue_cents=int(overdue_cents),
+            income_this_month_cents=int(income_this_month_cents),
         ),
     )

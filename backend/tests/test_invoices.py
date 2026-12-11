@@ -111,6 +111,8 @@ def test_list_and_retrieve_invoices(client):
 
 
 def test_update_invoice_status(client):
+    from app.models.invoice import Invoice
+
     headers = register_and_login(client, "invoice-status@example.com")
     client_id, task_id = create_invoice_context(client, headers)
 
@@ -175,10 +177,17 @@ def test_update_invoice_status(client):
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "paid"
 
+    with TestingSessionLocal() as db:
+        paid_at = db.get(Invoice, invoice_id).paid_at
+    assert paid_at is not None
+
     # Repeating paid is allowed, but paid cannot move backwards.
     response = update_status("paid")
     assert response.status_code == 200, response.text
     assert response.json()["status"] == "paid"
+
+    with TestingSessionLocal() as db:
+        assert db.get(Invoice, invoice_id).paid_at == paid_at
 
     for invalid_status in ("draft", "sent"):
         response = update_status(invalid_status)

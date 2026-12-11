@@ -21,6 +21,9 @@ ClientFlow uses a React JavaScript frontend that communicates with a FastAPI RES
 - Backend calculates invoice totals; frontend values are not the source of truth.
 - Invoice items preserve billing details used when the invoice is created.
 - Invoice status moves are draft to sent, and sent to paid or back to draft. Paid invoices are final. Any other change returns 409.
+- The dashboard counts an invoice as overdue when it is sent and its due date is before today in UTC.
+- Income this month is the total of paid invoices whose payment time (`paid_at`) is in the current UTC month.
+- `paid_at` is set when an invoice moves from sent to paid. Invoices paid before this column existed have no payment time, so they are not counted in income this month.
 - Money is stored as integer paise. Dates use UTC.
 - Each invoice line is rounded as (minutes times rate + 30) // 60, and the invoice total is the sum of its lines. A total above 2,147,483,647 paise returns 422.
 - The due date is 14 days after the issue date. Overdue is calculated (sent and past the due date, in UTC) and is not stored.

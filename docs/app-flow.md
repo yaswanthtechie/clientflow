@@ -4,7 +4,7 @@
 | --- | --- | --- | --- |
 | Registration | Create an account | `POST /auth/register` | Create account and allow login |
 | Login | Submit credentials | `POST /auth/login` | Receive JWT access token and open dashboard |
-| Dashboard | Open dashboard | `GET /dashboard` | Show client, project, hours, and invoice metrics |
+| Dashboard | Open dashboard | `GET /dashboard` | Show client, project, hours, invoice totals, overdue invoices and income this month |
 | Clients | Add or update a client | `POST /clients`, `PATCH /clients/{client_id}` | Save client details and hourly rate |
 | Clients | Delete a client | `DELETE /clients/{client_id}` | Remove the client |
 | Projects | Create or update a project | `POST /projects`, `PATCH /projects/{project_id}` | Save project and show total, billed, and unbilled hours |
