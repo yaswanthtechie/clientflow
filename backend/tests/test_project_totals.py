@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 from tests.test_invoices import create_time_entry
 from tests.test_tasks import (
@@ -25,7 +25,7 @@ def test_end_to_end_project_totals_and_paid_invoice(client):
         json={
             "task_id": task_id,
             "minutes": 120,
-            "worked_on": datetime.now(UTC).date().isoformat(),
+            "worked_on": datetime.now(timezone.utc).date().isoformat(),
         },
     )
     assert entry.status_code == 201, entry.text

@@ -1,3 +1,4 @@
+from datetime import date
 
 from conftest import TestingSessionLocal
 

@@ -290,6 +290,26 @@ def test_dashboard_overdue_and_monthly_income_metrics(client):
         other_overdue["id"], month_start, yesterday
     )
 
+    # Another user's payment this month must not count either.
+    other_paid = create_dashboard_invoice(
+        client,
+        other_user,
+        other_client_id,
+        other_task.json()["id"],
+        60,
+        "paid",
+    )
+    set_dashboard_invoice_dates(
+        other_paid["id"],
+        month_start,
+        tomorrow,
+        datetime.combine(
+            month_start,
+            datetime.min.time(),
+            tzinfo=UTC,
+        ),
+    )
+
     response = client.get("/dashboard", headers=owner)
     assert response.status_code == 200, response.text
 

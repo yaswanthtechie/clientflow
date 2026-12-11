@@ -2,6 +2,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
+
 MAX_INTEGER_CENTS = 2_147_483_647
 
 
