@@ -1,4 +1,4 @@
-﻿# Technical Requirements Document
+# Technical Requirements Document
 
 ## Architecture
 
@@ -35,6 +35,15 @@ ClientFlow uses a React JavaScript frontend that communicates with a FastAPI RES
 - Invoice PDFs and time-entry CSV files are downloadable through authenticated endpoints.
 - CORS permits the configured frontend origin.
 - Database schema changes use Alembic migrations.
+
+- Reports include every project owned by the authenticated user, including projects with no time entries.
+- Project-hours reports include project name, client name, total minutes, billed minutes, and unbilled minutes.
+- Project-hours reports support optional `from` and `to` date filters on `TimeEntry.worked_on`. Both boundaries are inclusive, and `from` must not be after `to`.
+- Monthly income reports include the current month and previous 11 months, including months with no invoice activity.
+- Invoiced amounts include sent and paid invoices grouped by invoice issue date.
+- Paid amounts include paid invoices grouped by `paid_at`. Legacy paid invoices without `paid_at` are excluded from paid amounts.
+- Report queries must aggregate data in the database and enforce authenticated-user ownership.
+- The invoice list supports an optional `overdue=true` filter. It returns only sent invoices whose due date is before the current UTC date.
 
 ## API Contract
 
@@ -81,6 +90,10 @@ ClientFlow uses a React JavaScript frontend that communicates with a FastAPI RES
 - `GET /health`
 - `GET /health/ready`
 
+
+### Reports
+- `GET /reports/project-hours`
+- `GET /reports/income-by-month`
 ## Docker Setup
 
 Docker Compose runs the PostgreSQL database, FastAPI backend, and React frontend. The backend applies Alembic migrations during container startup. If a time entry is longer than 1,440 minutes, the time entry migration stops with a message and the backend does not start until that entry is fixed or deleted.

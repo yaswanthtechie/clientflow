@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { NavLink, Route, Routes, useNavigate, useLocation } from "react-router-dom";
 import apiClient from "./api/client";
 import ProtectedRoute from "./components/ProtectedRoute";
@@ -8,6 +8,7 @@ import Projects from "./pages/Projects";
 import Tasks from "./pages/Tasks";
 import TimeEntries from "./pages/TimeEntries";
 import Invoices from "./pages/Invoices";
+import Reports from "./pages/Reports";
 import { formatCurrency } from "./utils/currency";
 
 const pages = [
@@ -17,6 +18,7 @@ const pages = [
   { to: "/tasks", label: "Tasks" },
   { to: "/time-entries", label: "Time Entries" },
   { to: "/invoices", label: "Invoices" },
+  { to: "/reports", label: "Reports" },
 ];
 
 function Dashboard() {
@@ -504,6 +506,7 @@ export default function App() {
               <Route path="/tasks" element={<Tasks />} />
               <Route path="/time-entries" element={<TimeEntries />} />
               <Route path="/invoices" element={<Invoices />} />
+              <Route path="/reports" element={<Reports />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>
