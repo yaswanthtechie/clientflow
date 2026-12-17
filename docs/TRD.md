@@ -90,10 +90,10 @@ ClientFlow uses a React JavaScript frontend that communicates with a FastAPI RES
 - `GET /health`
 - `GET /health/ready`
 
-
 ### Reports
 - `GET /reports/project-hours`
 - `GET /reports/income-by-month`
+
 ## Docker Setup
 
 Docker Compose runs the PostgreSQL database, FastAPI backend, and React frontend. The backend applies Alembic migrations during container startup. If a time entry is longer than 1,440 minutes, the time entry migration stops with a message and the backend does not start until that entry is fixed or deleted.

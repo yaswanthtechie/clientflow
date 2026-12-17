@@ -1,4 +1,4 @@
-﻿# Application Flow
+# Application Flow
 
 | Screen | User action | API action | Result |
 | --- | --- | --- | --- |

@@ -1,3 +1,9 @@
+from datetime import UTC, date, datetime, timedelta
+
+from conftest import TestingSessionLocal
+
+from app.models.invoice import Invoice
+from app.routes.reports import shift_month
 from tests.test_invoices import create_time_entry
 from tests.test_tasks import (
     create_client,
@@ -47,10 +53,7 @@ def test_project_hours_returns_total_billed_and_unbilled(client):
     response = client.get("/reports/project-hours", headers=headers)
 
     assert response.status_code == 200, response.text
-    project = next(
-        item for item in response.json()
-        if item["project_id"] == project_id
-    )
+    project = next(item for item in response.json() if item["project_id"] == project_id)
 
     assert project["project_name"] == "Task Test Project"
     assert project["client_name"] == "Task Test Client"
@@ -75,9 +78,7 @@ def test_project_hours_date_range_is_inclusive(client):
     ]
 
     for worked_on, minutes in dates_and_minutes:
-        entry = create_entry_on_date(
-            client, headers, task_id, minutes, worked_on
-        )
+        entry = create_entry_on_date(client, headers, task_id, minutes, worked_on)
         assert entry.status_code == 201, entry.text
 
     response = client.get(
@@ -101,10 +102,7 @@ def test_project_hours_includes_projects_without_time_entries(client):
     response = client.get("/reports/project-hours", headers=headers)
 
     assert response.status_code == 200, response.text
-    project = next(
-        item for item in response.json()
-        if item["project_id"] == project_id
-    )
+    project = next(item for item in response.json() if item["project_id"] == project_id)
 
     assert project["total_minutes"] == 0
     assert project["billed_minutes"] == 0
@@ -121,10 +119,7 @@ def test_project_hours_only_returns_current_users_projects(client):
     response = client.get("/reports/project-hours", headers=visitor)
 
     assert response.status_code == 200, response.text
-    assert all(
-        item["project_id"] != project_id
-        for item in response.json()
-    )
+    assert all(item["project_id"] != project_id for item in response.json())
 
 
 def test_project_hours_rejects_invalid_date_range(client):
@@ -138,29 +133,13 @@ def test_project_hours_rejects_invalid_date_range(client):
 
     assert response.status_code == 422
 
-from datetime import UTC, date, datetime, timedelta
-
-from app.models.invoice import Invoice
-from conftest import TestingSessionLocal
-
-
-def shift_report_month(value, offset):
-    month_index = value.year * 12 + value.month - 1 + offset
-    return date(
-        month_index // 12,
-        month_index % 12 + 1,
-        1,
-    )
-
 
 def create_report_invoice(client, headers, client_id, label):
     project_id = create_project(client, headers, client_id, label)
     task = create_task(client, headers, project_id, f"{label} Task")
     assert task.status_code == 201, task.text
 
-    entry = create_time_entry(
-        client, headers, task.json()["id"], 60
-    )
+    entry = create_time_entry(client, headers, task.json()["id"], 60)
     assert entry.status_code == 201, entry.text
 
     response = client.post(
@@ -196,7 +175,7 @@ def test_income_by_month_returns_last_twelve_months(client):
 
     current_month = datetime.now(UTC).date().replace(day=1)
     expected_months = [
-        shift_report_month(current_month, offset - 11).strftime("%Y-%m")
+        shift_month(current_month, offset - 11).strftime("%Y-%m")
         for offset in range(12)
     ]
 
@@ -211,21 +190,15 @@ def test_income_by_month_groups_invoices_and_paid_dates(client):
     client_id = create_client(client, headers)
 
     current_month = datetime.now(UTC).date().replace(day=1)
-    previous_month = shift_report_month(current_month, -1)
-    older_month = shift_report_month(current_month, -12)
+    previous_month = shift_month(current_month, -1)
+    older_month = shift_month(current_month, -12)
 
-    sent_invoice = create_report_invoice(
-        client, headers, client_id, "Sent Income"
-    )
-    paid_invoice = create_report_invoice(
-        client, headers, client_id, "Paid Income"
-    )
+    sent_invoice = create_report_invoice(client, headers, client_id, "Sent Income")
+    paid_invoice = create_report_invoice(client, headers, client_id, "Paid Income")
     legacy_invoice = create_report_invoice(
         client, headers, client_id, "Legacy Paid Income"
     )
-    old_invoice = create_report_invoice(
-        client, headers, client_id, "Old Income"
-    )
+    old_invoice = create_report_invoice(client, headers, client_id, "Old Income")
 
     update_report_invoice(
         sent_invoice,
@@ -275,31 +248,15 @@ def test_overdue_invoice_filter_only_returns_sent_past_due(client):
     today = datetime.now(UTC).date()
     yesterday = today - timedelta(days=1)
 
-    draft_past_due = create_report_invoice(
-        client, headers, client_id, "Draft Past Due"
-    )
-    sent_past_due = create_report_invoice(
-        client, headers, client_id, "Sent Past Due"
-    )
-    sent_due_today = create_report_invoice(
-        client, headers, client_id, "Sent Due Today"
-    )
-    paid_past_due = create_report_invoice(
-        client, headers, client_id, "Paid Past Due"
-    )
+    draft_past_due = create_report_invoice(client, headers, client_id, "Draft Past Due")
+    sent_past_due = create_report_invoice(client, headers, client_id, "Sent Past Due")
+    sent_due_today = create_report_invoice(client, headers, client_id, "Sent Due Today")
+    paid_past_due = create_report_invoice(client, headers, client_id, "Paid Past Due")
 
-    update_report_invoice(
-        draft_past_due, status="draft", due_date=yesterday
-    )
-    update_report_invoice(
-        sent_past_due, status="sent", due_date=yesterday
-    )
-    update_report_invoice(
-        sent_due_today, status="sent", due_date=today
-    )
-    update_report_invoice(
-        paid_past_due, status="paid", due_date=yesterday
-    )
+    update_report_invoice(draft_past_due, status="draft", due_date=yesterday)
+    update_report_invoice(sent_past_due, status="sent", due_date=yesterday)
+    update_report_invoice(sent_due_today, status="sent", due_date=today)
+    update_report_invoice(paid_past_due, status="paid", due_date=yesterday)
 
     response = client.get(
         "/invoices",
@@ -318,9 +275,7 @@ def test_overdue_filter_is_scoped_to_current_user(client):
     visitor = register_and_login(client, "reports-overdue-visitor@example.com")
 
     client_id = create_client(client, owner)
-    invoice_id = create_report_invoice(
-        client, owner, client_id, "Private Overdue"
-    )
+    invoice_id = create_report_invoice(client, owner, client_id, "Private Overdue")
 
     update_report_invoice(
         invoice_id,
@@ -336,3 +291,112 @@ def test_overdue_filter_is_scoped_to_current_user(client):
 
     assert response.status_code == 200, response.text
     assert all(item["id"] != invoice_id for item in response.json())
+
+
+def test_project_hours_date_range_without_entries_keeps_project(client):
+    headers = register_and_login(client, "reports-empty-range@example.com")
+    client_id = create_client(client, headers)
+    project_id = create_project(client, headers, client_id)
+
+    task = create_task(client, headers, project_id)
+    assert task.status_code == 201, task.text
+
+    entry = create_entry_on_date(client, headers, task.json()["id"], 60, "2026-10-27")
+    assert entry.status_code == 201, entry.text
+
+    response = client.get(
+        "/reports/project-hours",
+        headers=headers,
+        params={"from": "2026-11-01", "to": "2026-11-30"},
+    )
+
+    assert response.status_code == 200, response.text
+    project = next(item for item in response.json() if item["project_id"] == project_id)
+
+    assert project["total_minutes"] == 0
+    assert project["billed_minutes"] == 0
+    assert project["unbilled_minutes"] == 0
+
+
+def test_income_by_month_is_scoped_to_current_user(client):
+    owner = register_and_login(client, "reports-income-owner@example.com")
+    visitor = register_and_login(client, "reports-income-visitor@example.com")
+
+    current_month = datetime.now(UTC).date().replace(day=1)
+    paid_at = datetime.combine(current_month, datetime.min.time(), tzinfo=UTC)
+
+    visitor_client_id = create_client(client, visitor)
+    visitor_sent = create_report_invoice(
+        client, visitor, visitor_client_id, "Visitor Sent"
+    )
+    visitor_paid = create_report_invoice(
+        client, visitor, visitor_client_id, "Visitor Paid"
+    )
+    update_report_invoice(
+        visitor_sent,
+        status="sent",
+        issue_date=current_month,
+        total_cents=7000,
+    )
+    update_report_invoice(
+        visitor_paid,
+        status="paid",
+        issue_date=current_month,
+        paid_at=paid_at,
+        total_cents=9000,
+    )
+
+    response = client.get("/reports/income-by-month", headers=owner)
+
+    assert response.status_code == 200, response.text
+    assert all(item["invoiced_cents"] == 0 for item in response.json())
+    assert all(item["paid_cents"] == 0 for item in response.json())
+
+    response = client.get("/reports/income-by-month", headers=visitor)
+
+    assert response.status_code == 200, response.text
+    current = response.json()[-1]
+    assert current["invoiced_cents"] == 16000
+    assert current["paid_cents"] == 9000
+
+
+def test_shift_month_crosses_year_boundaries():
+    assert shift_month(date(2027, 2, 1), -11) == date(2026, 3, 1)
+    assert shift_month(date(2026, 1, 1), -1) == date(2025, 12, 1)
+    assert shift_month(date(2026, 12, 1), 1) == date(2027, 1, 1)
+
+
+def test_income_by_month_across_a_year_boundary(client, monkeypatch):
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2027, 2, 15, 12, 0, tzinfo=UTC)
+
+    monkeypatch.setattr("app.routes.reports.datetime", FrozenDatetime)
+
+    headers = register_and_login(client, "reports-year@example.com")
+    client_id = create_client(client, headers)
+
+    invoice_id = create_report_invoice(client, headers, client_id, "Year Boundary")
+    update_report_invoice(
+        invoice_id,
+        status="paid",
+        issue_date=date(2026, 12, 31),
+        paid_at=datetime(2027, 1, 1, 0, 0, tzinfo=UTC),
+        total_cents=5000,
+    )
+
+    response = client.get("/reports/income-by-month", headers=headers)
+
+    assert response.status_code == 200, response.text
+    rows = response.json()
+
+    assert rows[0]["month"] == "2026-03"
+    assert rows[-1]["month"] == "2027-02"
+    assert len(rows) == 12
+
+    by_month = {item["month"]: item for item in rows}
+    assert by_month["2026-12"]["invoiced_cents"] == 5000
+    assert by_month["2026-12"]["paid_cents"] == 0
+    assert by_month["2027-01"]["invoiced_cents"] == 0
+    assert by_month["2027-01"]["paid_cents"] == 5000

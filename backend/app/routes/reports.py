@@ -1,4 +1,3 @@
-
 from datetime import UTC, date, datetime, time
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -39,11 +38,7 @@ def get_project_hours(
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> list[ProjectHoursResponse]:
-    if (
-        from_date is not None
-        and to_date is not None
-        and from_date > to_date
-    ):
+    if from_date is not None and to_date is not None and from_date > to_date:
         raise HTTPException(
             status_code=422,
             detail="'from' date cannot be after 'to' date",
@@ -62,9 +57,7 @@ def get_project_hours(
             Project.id.label("project_id"),
             Project.name.label("project_name"),
             Client.name.label("client_name"),
-            func.coalesce(
-                func.sum(TimeEntry.minutes), 0
-            ).label("total_minutes"),
+            func.coalesce(func.sum(TimeEntry.minutes), 0).label("total_minutes"),
             func.coalesce(
                 func.sum(
                     case(
@@ -122,9 +115,7 @@ def get_income_by_month(
         db.query(
             extract("year", Invoice.issue_date).label("year"),
             extract("month", Invoice.issue_date).label("month"),
-            func.coalesce(
-                func.sum(Invoice.total_cents), 0
-            ).label("total_cents"),
+            func.coalesce(func.sum(Invoice.total_cents), 0).label("total_cents"),
         )
         .join(Client, Invoice.client_id == Client.id)
         .filter(
@@ -155,9 +146,7 @@ def get_income_by_month(
         db.query(
             extract("year", Invoice.paid_at).label("year"),
             extract("month", Invoice.paid_at).label("month"),
-            func.coalesce(
-                func.sum(Invoice.total_cents), 0
-            ).label("total_cents"),
+            func.coalesce(func.sum(Invoice.total_cents), 0).label("total_cents"),
         )
         .join(Client, Invoice.client_id == Client.id)
         .filter(
@@ -175,13 +164,11 @@ def get_income_by_month(
     )
 
     invoiced_totals = {
-        (int(row.year), int(row.month)): row.total_cents
-        for row in invoiced_rows
+        (int(row.year), int(row.month)): row.total_cents for row in invoiced_rows
     }
 
     paid_totals = {
-        (int(row.year), int(row.month)): row.total_cents
-        for row in paid_rows
+        (int(row.year), int(row.month)): row.total_cents for row in paid_rows
     }
 
     results = []

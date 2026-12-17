@@ -202,6 +202,7 @@ def list_invoices(
 
     return query.order_by(Invoice.id).all()
 
+
 @router.get("/{invoice_id}", response_model=InvoiceResponse)
 def retrieve_invoice(
     invoice_id: int,
