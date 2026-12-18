@@ -13,6 +13,7 @@ from app.routes.dashboard import router as dashboard_router
 from app.routes.exports import router as exports_router
 from app.routes.invoices import router as invoices_router
 from app.routes.projects import router as projects_router
+from app.routes.reports import router as reports_router
 from app.routes.tasks import router as tasks_router
 from app.routes.time_entries import router as time_entries_router
 from app.security import get_current_user_id
@@ -23,13 +24,14 @@ app = FastAPI(title="ClientFlow API", version="0.1.0")
 
 app.include_router(auth_router)
 app.include_router(clients_router)
-
 app.include_router(projects_router)
 app.include_router(tasks_router)
 app.include_router(time_entries_router)
 app.include_router(invoices_router)
 app.include_router(exports_router)
 app.include_router(dashboard_router)
+app.include_router(reports_router)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],
@@ -62,4 +64,3 @@ def get_current_user(
     user_id: int = Depends(get_current_user_id),
 ) -> dict[str, int]:
     return {"user_id": user_id}
-

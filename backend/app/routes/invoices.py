@@ -180,6 +180,7 @@ def create_invoice(
 @router.get("", response_model=list[InvoiceResponse])
 def list_invoices(
     client_id: int | None = None,
+    overdue: bool = False,
     user_id: int = Depends(get_current_user_id),
     db: Session = Depends(get_db),
 ) -> list[Invoice]:
@@ -192,6 +193,12 @@ def list_invoices(
     if client_id is not None:
         get_owned_client(client_id, user_id, db)
         query = query.filter(Invoice.client_id == client_id)
+
+    if overdue:
+        query = query.filter(
+            Invoice.status == "sent",
+            Invoice.due_date < datetime.now(UTC).date(),
+        )
 
     return query.order_by(Invoice.id).all()
 

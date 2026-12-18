@@ -1,4 +1,4 @@
-﻿# Application Flow
+# Application Flow
 
 | Screen | User action | API action | Result |
 | --- | --- | --- | --- |
@@ -20,3 +20,6 @@
 | Invoice details | Delete an invoice | `DELETE /invoices/{invoice_id}` | Remove an unpaid invoice and its items and release its time entries; paid invoices return 409 |
 | Invoice export | Download invoice PDF | `GET /invoices/{invoice_id}/pdf` | Download invoice PDF |
 | Time Entries | Export time entries | `GET /export/time-entries.csv` | Download time-entry CSV |
+
+| Reports | View project hours | `GET /reports/project-hours` | Show project hours grouped by project and client, including total, billed and unbilled minutes; optional inclusive `from` and `to` date filters |
+| Reports | View monthly income | `GET /reports/income-by-month` | Show invoiced and paid amounts for the last 12 months; invoiced amounts use invoice issue dates and paid amounts use recorded payment dates |

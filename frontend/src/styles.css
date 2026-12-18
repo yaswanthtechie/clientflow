@@ -538,3 +538,72 @@ a {
   letter-spacing: 0.3px;
   white-space: nowrap;
 }
+
+/* Reports page */
+.reports-filter-panel,
+.reports-panel {
+  margin-bottom: 24px;
+}
+
+.reports-filter-panel h2,
+.reports-panel h2 {
+  margin-top: 0;
+}
+
+.reports-filter-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.reports-filter-form .form-field {
+  min-width: 180px;
+  flex: 1;
+}
+
+.reports-filter-form button {
+  min-height: 42px;
+}
+
+.reports-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.reports-section-heading h2 {
+  margin-bottom: 0;
+}
+
+.reports-section-heading .muted {
+  margin: 0;
+}
+
+.reports-note {
+  margin-top: 16px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.reports-error {
+  color: #c03939;
+}
+
+@media (max-width: 560px) {
+  .reports-filter-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .reports-filter-form .form-field {
+    width: 100%;
+  }
+
+  .reports-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
