@@ -81,3 +81,13 @@ From the `backend` directory, run migrations:
 ```
 
 The `/health/ready` endpoint returns `200 OK` when the database is reachable and `503 Service Unavailable` when it is unavailable.
+
+## Backend Test Coverage
+
+Run backend tests with coverage from the project root:
+
+```powershell
+Push-Location .\backend
+.\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing -q
+Pop-Location
+```
