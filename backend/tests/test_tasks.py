@@ -205,3 +205,26 @@ def test_list_all_tasks_does_not_include_other_users_tasks(client):
 
     assert response.status_code == 200, response.text
     assert response.json() == []
+
+
+def test_task_rejects_missing_required_title(client):
+    headers = register_and_login(client, "task-missing-title@example.com")
+    client_id = create_client(client, headers)
+    project_id = create_project(client, headers, client_id)
+
+    response = client.post(
+        "/tasks",
+        headers=headers,
+        json={"project_id": project_id},
+    )
+    assert response.status_code == 422
+
+
+def test_task_rejects_invalid_project_id_type(client):
+    headers = register_and_login(client, "task-invalid-project-type@example.com")
+    response = client.post(
+        "/tasks",
+        headers=headers,
+        json={"project_id": "not-an-id", "title": "Test Task"},
+    )
+    assert response.status_code == 422

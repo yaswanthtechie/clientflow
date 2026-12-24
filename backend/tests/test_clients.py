@@ -152,3 +152,23 @@ def test_update_client_rejects_hourly_rate_above_maximum(client):
     )
 
     assert response.status_code == 422
+
+
+def test_client_rejects_missing_required_name(client):
+    headers = register_and_login(client, "client-missing-name@example.com")
+    response = client.post(
+        "/clients",
+        headers=headers,
+        json={"hourly_rate_cents": 5000},
+    )
+    assert response.status_code == 422
+
+
+def test_client_rejects_invalid_hourly_rate_type(client):
+    headers = register_and_login(client, "client-invalid-rate-type@example.com")
+    response = client.post(
+        "/clients",
+        headers=headers,
+        json={"name": "Test Client", "hourly_rate_cents": "not-a-number"},
+    )
+    assert response.status_code == 422

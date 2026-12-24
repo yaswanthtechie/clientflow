@@ -180,3 +180,55 @@ def test_time_entry_rejects_more_than_1440_minutes(client):
     )
 
     assert response.status_code == 422, response.text
+
+
+def test_cannot_delete_another_users_time_entry(client):
+    owner = register_and_login(client, "time-entry-delete-owner@example.com")
+    visitor = register_and_login(client, "time-entry-delete-visitor@example.com")
+    task_id = create_owned_task(client, owner)
+
+    created = create_time_entry(client, owner, task_id)
+    assert created.status_code == 201, created.text
+    entry_id = created.json()["id"]
+
+    deleted = client.delete(
+        f"/time-entries/{entry_id}",
+        headers=visitor,
+    )
+    assert deleted.status_code == 404
+
+    listed = client.get(
+        "/time-entries",
+        headers=owner,
+        params={"task_id": task_id},
+    )
+    assert listed.status_code == 200, listed.text
+    assert any(item["id"] == entry_id for item in listed.json())
+
+
+def test_time_entry_rejects_missing_worked_on(client):
+    headers = register_and_login(client, "time-entry-missing-date@example.com")
+    task_id = create_owned_task(client, headers)
+
+    response = client.post(
+        "/time-entries",
+        headers=headers,
+        json={"task_id": task_id, "minutes": 60},
+    )
+    assert response.status_code == 422
+
+
+def test_time_entry_rejects_string_minutes(client):
+    headers = register_and_login(client, "time-entry-string-minutes@example.com")
+    task_id = create_owned_task(client, headers)
+
+    response = client.post(
+        "/time-entries",
+        headers=headers,
+        json={
+            "task_id": task_id,
+            "minutes": "60",
+            "worked_on": "2026-10-28",
+        },
+    )
+    assert response.status_code == 422

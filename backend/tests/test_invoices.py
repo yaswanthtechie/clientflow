@@ -883,3 +883,66 @@ def test_invoice_pdf_for_invoice_without_items(client):
     text = read_pdf_text(response.content)
     assert "Billed time" in text
     assert "Total: INR 50.00" in text
+
+
+def test_invoice_total_with_multiple_line_items_and_rate(client):
+    headers = register_and_login(client, "invoice-multiple-items-rate@example.com")
+    client_id, task_id = create_invoice_context(client, headers)
+
+    updated = client.patch(
+        f"/clients/{client_id}",
+        headers=headers,
+        json={"hourly_rate_cents": 7200},
+    )
+    assert updated.status_code == 200, updated.text
+
+    entries = [
+        create_time_entry(client, headers, task_id, 30),
+        create_time_entry(client, headers, task_id, 45),
+        create_time_entry(client, headers, task_id, 60),
+    ]
+    assert all(entry.status_code == 201 for entry in entries)
+
+    response = client.post(
+        "/invoices",
+        headers=headers,
+        json={
+            "client_id": client_id,
+            "time_entry_ids": [entry.json()["id"] for entry in entries],
+        },
+    )
+
+    assert response.status_code == 201, response.text
+    invoice = response.json()
+
+    assert len(invoice["items"]) == 3
+    assert [item["unit_rate_cents"] for item in invoice["items"]] == [
+        7200, 7200, 7200
+    ]
+    assert [item["amount_cents"] for item in invoice["items"]] == [
+        3600, 5400, 7200
+    ]
+    assert invoice["total_cents"] == 16200
+
+
+def test_invoice_rejects_missing_time_entry_ids(client):
+    headers = register_and_login(client, "invoice-missing-entries@example.com")
+    client_id, _ = create_invoice_context(client, headers)
+
+    response = client.post(
+        "/invoices",
+        headers=headers,
+        json={"client_id": client_id},
+    )
+    assert response.status_code == 422
+
+
+def test_invoice_rejects_invalid_client_id_type(client):
+    headers = register_and_login(client, "invoice-invalid-client-type@example.com")
+
+    response = client.post(
+        "/invoices",
+        headers=headers,
+        json={"client_id": "not-an-id", "time_entry_ids": [1]},
+    )
+    assert response.status_code == 422
