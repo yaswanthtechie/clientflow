@@ -206,6 +206,7 @@ def test_list_all_tasks_does_not_include_other_users_tasks(client):
     assert response.status_code == 200, response.text
     assert response.json() == []
 
+
 def test_task_rejects_missing_required_title(client):
     headers = register_and_login(client, "task-missing-title@example.com")
     client_id = create_client(client, headers)

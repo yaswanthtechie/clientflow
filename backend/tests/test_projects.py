@@ -242,6 +242,7 @@ def test_project_totals_exclude_another_users_time_entries(client):
     assert other_result.json()["billed_minutes"] == 0
     assert other_result.json()["unbilled_minutes"] == 0
 
+
 def test_project_rejects_missing_required_name(client):
     headers = register_and_login(client, "project-missing-name@example.com")
     client_id = create_client(client, headers)

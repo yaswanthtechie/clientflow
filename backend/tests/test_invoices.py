@@ -924,6 +924,7 @@ def test_invoice_total_with_multiple_line_items_and_rate(client):
     ]
     assert invoice["total_cents"] == 16200
 
+
 def test_invoice_rejects_missing_time_entry_ids(client):
     headers = register_and_login(client, "invoice-missing-entries@example.com")
     client_id, _ = create_invoice_context(client, headers)

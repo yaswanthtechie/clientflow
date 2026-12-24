@@ -153,6 +153,7 @@ def test_update_client_rejects_hourly_rate_above_maximum(client):
 
     assert response.status_code == 422
 
+
 def test_client_rejects_missing_required_name(client):
     headers = register_and_login(client, "client-missing-name@example.com")
     response = client.post(

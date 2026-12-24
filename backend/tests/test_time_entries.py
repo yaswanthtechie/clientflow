@@ -205,6 +205,7 @@ def test_cannot_delete_another_users_time_entry(client):
     assert listed.status_code == 200, listed.text
     assert any(item["id"] == entry_id for item in listed.json())
 
+
 def test_time_entry_rejects_missing_worked_on(client):
     headers = register_and_login(client, "time-entry-missing-date@example.com")
     task_id = create_owned_task(client, headers)
