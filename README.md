@@ -1,4 +1,4 @@
-# ClientFlow
+﻿# ClientFlow
 
 ClientFlow is a full-stack freelancer project and invoice management application. The application helps a freelancer manage clients, projects, tasks, billable time, invoices, and dashboard reporting.
 
@@ -11,9 +11,48 @@ ClientFlow is a full-stack freelancer project and invoice management application
 
 ## Local development
 
-1. Copy `.env.example` to `.env`. The values work for local development. Change the passwords and `JWT_SECRET_KEY` before using them anywhere else.
-2. Start the application with `docker compose up --build`. The backend waits for the database and applies migrations automatically.
-3. Open the frontend at `http://localhost:5173` and API documentation at `http://localhost:8000/docs`.
+### Start with Docker Compose
+
+A root .env file is optional for local development. Docker Compose uses local-development defaults when environment variables are not provided.
+
+1. Start the application:
+
+   ```powershell
+   docker compose up --build -d
+   ```
+
+2. Create demo data:
+
+   ```powershell
+   docker compose exec backend python -m app.seed
+   ```
+
+3. Open:
+   - Frontend: http://localhost:5173
+   - API documentation: http://localhost:8000/docs
+   - API health: http://localhost:8000/health
+   - Database readiness: http://localhost:8000/health/ready
+
+### Demo login
+
+- Email: demo@clientflow.local
+- Password: ClientFlowDemo123!
+
+The seed command creates 3 clients, 5 projects, tasks, time entries, and sample invoices (draft, sent, overdue, and paid).
+
+Seeding is idempotent and disabled when APP_ENV=production.
+
+### Reset the local database
+
+To reset the database and recreate demo data:
+
+```powershell
+docker compose down -v
+docker compose up --build -d
+docker compose exec backend python -m app.seed
+```
+
+Warning: docker compose down -v permanently deletes the PostgreSQL volume and its data.
 
 ## Currency
 
@@ -91,3 +130,4 @@ Push-Location .\backend
 .\.venv\Scripts\python.exe -m pytest --cov=app --cov-report=term-missing -q
 Pop-Location
 ```
+
