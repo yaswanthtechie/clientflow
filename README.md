@@ -1,4 +1,4 @@
-﻿# ClientFlow
+# ClientFlow
 
 ClientFlow is a full-stack freelancer project and invoice management application. The application helps a freelancer manage clients, projects, tasks, billable time, invoices, and dashboard reporting.
 
@@ -14,6 +14,8 @@ ClientFlow is a full-stack freelancer project and invoice management application
 ### Start with Docker Compose
 
 A root .env file is optional for local development. Docker Compose uses local-development defaults when environment variables are not provided.
+
+These defaults include a public development JWT_SECRET_KEY, so always set your own JWT_SECRET_KEY in a .env file before running the application anywhere other than your own computer.
 
 1. Start the application:
 
@@ -35,7 +37,7 @@ A root .env file is optional for local development. Docker Compose uses local-de
 
 ### Demo login
 
-- Email: demo@clientflow.local
+- Email: demo@example.com
 - Password: ClientFlowDemo123!
 
 The seed command creates 3 clients, 5 projects, tasks, time entries, and sample invoices (draft, sent, overdue, and paid).

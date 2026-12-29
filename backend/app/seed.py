@@ -1,11 +1,12 @@
-﻿from datetime import UTC, date, datetime, timedelta
+
+from datetime import UTC, datetime, timedelta
 
 from app.config import settings
 from app.database import SessionLocal
 from app.models import Client, Invoice, InvoiceItem, Project, Task, TimeEntry, User
 from app.security import hash_password
 
-DEMO_EMAIL = "demo@clientflow.local"
+DEMO_EMAIL = "demo@example.com"
 DEMO_PASSWORD = "ClientFlowDemo123!"
 
 
@@ -74,19 +75,24 @@ def seed_demo_data() -> None:
 
         tasks = []
         for project in projects:
-            tasks.extend([
-                Task(project_id=project.id, title="Planning and research"),
-                Task(project_id=project.id, title="Development and testing"),
-            ])
+            tasks.extend(
+                [
+                    Task(project_id=project.id, title="Planning and research"),
+                    Task(
+                        project_id=project.id,
+                        title="Development and testing",
+                    ),
+                ]
+            )
 
         db.add_all(tasks)
         db.flush()
 
-        today = date.today()
+        today = datetime.now(UTC).date()
         entry_specs = [
             (0, 90, 5),
             (1, 120, 18),
-            (2, 150, 35),
+            (2, 150, 8),
             (3, 60, 48),
             (4, 120, 62),
             (5, 90, 12),
@@ -110,28 +116,29 @@ def seed_demo_data() -> None:
         db.flush()
 
         now = datetime.now(UTC)
-        current_month_start = today.replace(day=1)
 
+        # Every invoice is issued on or after the day its work was done,
+        # and is due 14 days after it is issued.
         invoice_specs = [
             {
                 "entry_index": 0,
                 "status": "paid",
-                "issue_date": current_month_start,
-                "due_date": current_month_start + timedelta(days=14),
+                "issue_date": today - timedelta(days=4),
+                "due_date": today + timedelta(days=10),
                 "paid_at": now,
             },
             {
                 "entry_index": 1,
                 "status": "sent",
-                "issue_date": today - timedelta(days=45),
-                "due_date": today - timedelta(days=15),
+                "issue_date": today - timedelta(days=17),
+                "due_date": today - timedelta(days=3),
                 "paid_at": None,
             },
             {
                 "entry_index": 2,
                 "status": "sent",
-                "issue_date": today - timedelta(days=2),
-                "due_date": today + timedelta(days=12),
+                "issue_date": today - timedelta(days=7),
+                "due_date": today + timedelta(days=7),
                 "paid_at": None,
             },
             {
@@ -141,6 +148,13 @@ def seed_demo_data() -> None:
                 "due_date": today + timedelta(days=14),
                 "paid_at": None,
             },
+            {
+                "entry_index": 4,
+                "status": "paid",
+                "issue_date": today - timedelta(days=60),
+                "due_date": today - timedelta(days=46),
+                "paid_at": now - timedelta(days=50),
+            },
         ]
 
         for spec in invoice_specs:
@@ -149,8 +163,7 @@ def seed_demo_data() -> None:
             project = projects[spec["entry_index"] // 2]
 
             client = next(
-                client for client in clients
-                if client.id == project.client_id
+                client for client in clients if client.id == project.client_id
             )
 
             amount_cents = (
